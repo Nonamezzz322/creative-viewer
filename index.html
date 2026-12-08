@@ -80,7 +80,8 @@
   dialog p { margin: 0 0 20px; }
   dialog p:empty { display: none; }
   dialog form { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-bottom: 28px; }
-  #media { display: grid; place-items: center; min-height: 240px; color: var(--mist); }
+  /* the creative stays in view while the long column next to it scrolls */
+  #media { position: sticky; top: 0; display: grid; place-items: center; min-height: 240px; color: var(--mist); }
   /* the one loud thing on the page: the open creative stands in violet light */
   #media img, #media video { max-width: 100%; max-height: calc(100vh - 100px); border-radius: 16px; box-shadow: 0 0 90px rgba(148, 73, 255, .5); }
   #advertiser a:first-child { display: block; margin-bottom: 6px; font: 700 32px/1 "Fira Sans Condensed", "Arial Narrow", sans-serif; text-transform: uppercase; color: var(--white); text-decoration: none; overflow-wrap: anywhere; }
@@ -91,8 +92,29 @@
   #links { display: flex; flex-wrap: wrap; gap: 8px 24px; padding-top: 16px; border-top: 1px solid var(--line); }
   #links a { font-weight: 500; }
 
+  /* lists and fields in the same quiet form */
+  select, dialog input, dialog textarea { font: 500 16px/1.2 "Fira Sans Condensed", "Arial Narrow", sans-serif; padding: 9px 12px; border: 1px solid var(--dim); border-radius: 12px; background: var(--coal); color: var(--white); }
+  select { cursor: pointer; }
+  button:disabled { opacity: .3; cursor: default; }
+  #update { margin: 0; padding: 12px var(--side); background: var(--violet); font-weight: 500; }
+  #byHand { max-width: 70ch; padding: 0 var(--side) 80px; color: var(--mist); }
+  #byHand a { margin-right: 12px; font-weight: 500; white-space: nowrap; }
+  dialog form .gap { flex: 1; }
+  #tagList a { display: inline-block; margin: 0 8px 6px 0; padding: 2px 10px; border: 1px solid var(--violet); border-radius: 999px; font-weight: 500; text-decoration: none; }
+  #tagList a:hover { background: var(--violet); color: var(--white); }
+  /* the note of the team stands apart from the text of the ad */
+  #noteText { padding: 10px 14px; border-left: 2px solid var(--violet); background: rgba(148, 73, 255, .1); white-space: pre-line; }
+  #checked { color: var(--mist); }
+  #links button, #links a { align-self: center; }
+  details { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+  summary { font-weight: 500; cursor: pointer; }
+  details label { display: block; margin-top: 14px; font-size: 15px; color: var(--mist); }
+  details select, details input, details textarea { display: block; width: 100%; margin-top: 4px; font-weight: 300; background: var(--black); }
+  details button { margin-top: 14px; }
+
   @media (max-width: 760px) {
     dialog[open] { grid-template-columns: minmax(0, 1fr); }
+    #media { position: static; }
     #media img, #media video { max-height: 60vh; }
     #tools input { width: 100%; }
   }
@@ -105,6 +127,7 @@
 </head>
 <body>
 <!-- This page has no keys. The Creative Saver extension works on this page and loads the creatives from the team storage. -->
+<p id="update" hidden></p>
 <header>
   <a class="name" href="#">Creative Saver</a>
   <div id="tools" hidden>
@@ -120,23 +143,45 @@
   <h1 id="title">This library opens with the extension</h1>
   <div class="row">
     <nav id="boards" aria-label="Boards"></nav>
+    <button id="rename" hidden>Rename board</button>
+    <select id="moveTo" aria-label="Move to board" hidden></select>
     <button id="action" hidden></button>
   </div>
 </section>
 <main id="grid">Ask your team for the Creative Saver extension, add it in chrome://extensions and open this page again.</main>
+<section id="byHand" hidden></section>
 <dialog id="player" aria-label="Creative">
   <div id="media"></div>
   <div>
-    <form method="dialog"><button type="button" id="remove"></button><button type="button" id="share">Share</button><button>Close</button></form>
+    <form method="dialog">
+      <button type="button" id="previous" aria-label="Previous creative">‹</button>
+      <button type="button" id="next" aria-label="Next creative">›</button>
+      <select id="speed" aria-label="Speed"><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+      <span class="gap"></span>
+      <button type="button" id="remove"></button><button type="button" id="share">Share</button><button>Close</button>
+    </form>
     <p id="advertiser"></p>
     <p id="facts" class="signs"></p>
+    <p id="checked"></p>
+    <p id="tagList"></p>
+    <p id="noteText"></p>
     <p id="copies"></p>
     <p id="text"></p>
     <nav id="links" aria-label="Links"></nav>
+    <details id="editor">
+      <summary>Board, tags and note</summary>
+      <label>Board <select id="board"></select></label>
+      <label>Tags, with commas <input id="tags" placeholder="hook, ugc, strong start"></label>
+      <label>Note for the team <textarea id="note" rows="3"></textarea></label>
+      <button type="button" id="saveEdit">Save</button>
+    </details>
   </div>
 </dialog>
 <script>
   const DAY = 24 * 60 * 60 * 1000;
+  const TRASH_TIME = 7 * DAY; // a creative stays in the trash for 7 days, then it is deleted for good
+  const NEEDED_VERSION = '1.1'; // the oldest extension that can do everything this page asks for
+  const NEW_BOARD = '+ New board';
   const byId = id => document.getElementById(id);
   const boardsNav = byId('boards');
   const grid = byId('grid');
@@ -146,14 +191,18 @@
   const sortSelect = byId('sort');
   const shareButton = byId('share');
   const removeButton = byId('remove');
+  const actionButton = byId('action');
+  const moveSelect = byId('moveTo');
+  const renameButton = byId('rename');
+  const speedSelect = byId('speed');
   let items = null; // the list of shared creatives: null until the extension answers
   let itemsVersion = 0; // grows when the list changes
   let shownGrid = null;
-  let lastAsk = 0;
-  const TRASH_TIME = 7 * DAY; // a creative stays in the trash for 7 days, then it is deleted for good
-  const selected = new Set(); // the tiles with a tick, by the file IDs of their creatives
   let shownView = null;
-  const actionButton = byId('action');
+  let shownList = []; // the creatives on the screen, in their order: for "previous" and "next" in the player
+  let playingKey = null; // the creative that the player shows now
+  let lastAsk = 0;
+  const selected = new Set(); // the tiles with a tick, by the file IDs of their creatives
 
   // Everything after "#" in the address is the state of the page:
   // the list (board or trash, search, sort) and the open creative (file, kind, ad, tg).
@@ -225,24 +274,46 @@
   }, { rootMargin: '400px' });
 
   const isWebLink = url => /^https:\/\//.test(url); // anyone can write a link: take web links only
-  const getDays = item => item.started ? Math.floor((Date.now() - Date.parse(item.started)) / DAY) : null;
+  const isAdLink = url => /^https:\/\/www\.facebook\.com\/ads\/library\/\?id=\d+$/.test(url);
+  // The days that the ad ran: till the day it stopped, or till today.
+  const getDays = item => item.started ? Math.floor(((item.stopped ? Date.parse(item.stopped) : Date.now()) - Date.parse(item.started)) / DAY) : null;
   const getCopyCount = item => item.copies?.length || 1;
   const getKey = item => item.files.join(',');
+  const getItemHash = item => makeHash({ file: getKey(item), kind: item.kind, ad: item.ad, tg: item.tg });
   const isInTrash = () => getLink().get('trash') === '1';
+  const getBoards = () => [...new Set(items.filter(item => !item.deleted).map(item => item.board))]; // boards are the hashtags of the posts
+  const cleanBoard = name => name.trim().replace(/[^\p{L}\p{N}]+/gu, '_'); // a board name is one hashtag
 
-  // The button for the tiles with a tick: to the trash, or back from it.
+  // Fills a list with the boards and with the choice "+ New board".
+  function fillBoards(select, firstChoice) {
+    select.replaceChildren(
+      ...(firstChoice ? [new Option(firstChoice, '')] : []),
+      ...getBoards().map(name => new Option('#' + name, name)),
+      new Option(NEW_BOARD),
+    );
+  }
+  // The board that a list shows. "+ New board" asks for the name.
+  const readBoard = select => select.value === NEW_BOARD ? cleanBoard(prompt('Name of the new board') || '') : select.value;
+
+  // The controls for the tiles with a tick: to the trash or back from it, or to another board.
   function showAction() {
     actionButton.hidden = !selected.size;
     actionButton.textContent = `${isInTrash() ? 'Restore' : 'Move to trash'} (${selected.size})`;
+    moveSelect.hidden = !selected.size || isInTrash();
   }
 
-  // Moves creatives to the trash or back. Nothing is deleted at once: a creative can be restored for 7 days.
-  async function setTrash(keys, toTrash) {
+  // The extension answers a change with the new form of the changed creatives: put them into the list.
+  function takeChanged(creatives) {
+    const byKey = new Map(creatives.map(creative => [getKey(creative), creative]));
+    items = items.map(item => byKey.get(getKey(item)) || item);
+    itemsVersion++;
+  }
+
+  // Changes creatives through the extension: the board, the tags, the note, the trash.
+  // A move to the trash deletes nothing at once: a creative can be restored for 7 days.
+  async function edit(keys, changes) {
     try {
-      await ask({ trash: keys, toTrash });
-      const time = Date.now();
-      items = items.map(item => keys.includes(getKey(item)) ? { ...item, deleted: toTrash ? time : undefined } : item);
-      itemsVersion++;
+      takeChanged((await ask({ edit: keys, changes })).creatives);
       selected.clear();
       return true;
     } catch (error) {
@@ -280,7 +351,7 @@
   // In the trash: the days that are left. On a board: the copies and the days in the Ad Library.
   function makeSigns(item) {
     if (item.deleted) return [makeSign(Math.max(0, Math.ceil((item.deleted + TRASH_TIME - Date.now()) / DAY)), 'days left')];
-    return [getCopyCount(item) > 1 && makeSign(getCopyCount(item), 'copies'), getDays(item) != null && makeSign(getDays(item), 'days')].filter(Boolean);
+    return [getCopyCount(item) > 1 && makeSign(getCopyCount(item), 'copies'), getDays(item) != null && makeSign(getDays(item), item.stopped ? 'days, stopped' : 'days')].filter(Boolean);
   }
 
   function copyLink(button, url) {
@@ -290,12 +361,46 @@
     );
   }
 
+  function makeTile(item) {
+    const tile = document.createElement('div');
+    tile.className = 'tile';
+    tile.dataset.kind = item.kind;
+    const open = document.createElement('a');
+    open.ariaLabel = `${item.kind} #${item.board}`;
+    open.href = getItemHash(item);
+    if (item.preview) {
+      const img = document.createElement('img');
+      img.alt = '';
+      img.dataset.file = item.preview;
+      nearScreen.observe(img);
+      open.append(img);
+    }
+    const share = document.createElement('button');
+    share.textContent = 'Share';
+    share.onclick = () => copyLink(share, open.href);
+    // a tick picks the tile for the controls next to the boards
+    const tick = document.createElement('input');
+    tick.type = 'checkbox';
+    tick.ariaLabel = 'Select';
+    tick.checked = selected.has(getKey(item));
+    tick.onchange = () => {
+      tick.checked ? selected.add(getKey(item)) : selected.delete(getKey(item));
+      showAction();
+    };
+    const signs = document.createElement('p');
+    signs.className = 'signs';
+    signs.append(...makeSigns(item));
+    tile.append(open, share, tick, signs);
+    return tile;
+  }
+
   function show() {
     const link = getLink();
     const inTrash = isInTrash();
     const live = items.filter(item => !item.deleted);
-    const trash = items.filter(item => item.deleted);
-    const boards = [...new Set(live.map(item => item.board))]; // boards are the hashtags of the posts
+    const trash = items.filter(item => item.deleted && !item.gone);
+    const byHand = items.filter(item => item.gone); // deleted for good, but their posts are still in the channel
+    const boards = getBoards();
     const board = !inTrash && boards.includes(link.get('board')) ? link.get('board') : null; // a board that is gone shows all boards
     const search = link.get('q') || '';
     const sort = link.get('sort') || '';
@@ -305,86 +410,81 @@
     // ticks are for one view: another board or the trash starts with no ticks
     if (shownView !== board + '|' + inTrash) selected.clear();
     shownView = board + '|' + inTrash;
-    showAction();
 
     const gridKey = [board, inTrash, search, sort, itemsVersion].join('|');
     if (gridKey !== shownGrid) {
       shownGrid = gridKey;
-      const isFound = item => [item.text, item.advertiser, item.board].join(' ').toLowerCase().includes(search.toLowerCase());
+      const isFound = item => [item.text, item.advertiser, item.board, item.note, ...(item.tags || [])].join(' ').toLowerCase().includes(search.toLowerCase());
       const found = live.filter(isFound);
 
       boardsNav.replaceChildren(...[null, ...boards].map(name => {
         const count = found.filter(item => !name || item.board === name).length;
         return makeBoardLink(name ? '#' + name : 'All', count, makeHash({ board: name, trash: null }), name === board && !inTrash);
       }));
-      if (trash.length || inTrash) boardsNav.append(makeBoardLink('Trash', trash.length, makeHash({ board: null, trash: '1' }), inTrash));
+      if (trash.length || byHand.length || inTrash) boardsNav.append(makeBoardLink('Trash', trash.length, makeHash({ board: null, trash: '1' }), inTrash));
       byId('title').textContent = inTrash ? 'Trash' : board ? '#' + board : 'All creatives';
+      renameButton.hidden = !board;
+      fillBoards(moveSelect, 'Move to board…');
 
-      const shown = (inTrash ? trash.filter(isFound) : found.filter(item => !board || item.board === board)).reverse(); // the newest first
-      if (sort === 'copies') shown.sort((a, b) => getCopyCount(b) - getCopyCount(a));
-      if (sort === 'days') shown.sort((a, b) => (getDays(b) ?? -1) - (getDays(a) ?? -1));
+      shownList = (inTrash ? trash.filter(isFound) : found.filter(item => !board || item.board === board)).reverse(); // the newest first
+      if (sort === 'copies') shownList.sort((a, b) => getCopyCount(b) - getCopyCount(a));
+      if (sort === 'days') shownList.sort((a, b) => (getDays(b) ?? -1) - (getDays(a) ?? -1));
 
       nearScreen.disconnect();
       waiting.length = 0;
-      grid.replaceChildren(...shown.map(item => {
-        const tile = document.createElement('div');
-        tile.className = 'tile';
-        tile.dataset.kind = item.kind;
-        const open = document.createElement('a');
-        open.ariaLabel = `${item.kind} #${item.board}`;
-        open.href = makeHash({ file: item.files.join(','), kind: item.kind, ad: item.ad, tg: item.tg });
-        if (item.preview) {
-          const img = document.createElement('img');
-          img.alt = '';
-          img.dataset.file = item.preview;
-          nearScreen.observe(img);
-          open.append(img);
-        }
-        const share = document.createElement('button');
-        share.textContent = 'Share';
-        share.onclick = () => copyLink(share, open.href);
-        // a tick picks the tile for the button "Move to trash" or "Restore"
-        const tick = document.createElement('input');
-        tick.type = 'checkbox';
-        tick.ariaLabel = 'Select';
-        tick.checked = selected.has(getKey(item));
-        tick.onchange = () => {
-          tick.checked ? selected.add(getKey(item)) : selected.delete(getKey(item));
-          showAction();
-        };
-        tile.append(open, share, tick);
-        const signs = document.createElement('p');
-        signs.className = 'signs';
-        signs.append(...makeSigns(item));
-        tile.append(signs);
-        return tile;
-      }));
-      if (!shown.length) grid.textContent = inTrash ? 'The trash is empty.' : items.length ? 'Nothing found. Try other words or another board.' : 'No shared creatives here yet. Press Share on an ad in the Ad Library, and it shows up here.';
+      grid.replaceChildren(...shownList.map(makeTile));
+      if (!shownList.length) grid.textContent = inTrash ? 'The trash is empty.' : items.length ? 'Nothing found. Try other words or another board.' : 'No shared creatives here yet. Press Share on an ad in the Ad Library, and it shows up here.';
+
+      // the posts that the bot could not delete: a person deletes them in Telegram, then they leave this list
+      const byHandBox = byId('byHand');
+      byHandBox.hidden = !inTrash || !byHand.length;
+      byHandBox.replaceChildren('Telegram lets a bot delete only posts that are younger than 48 hours, so these posts are still in the channel. Delete them by hand, and they leave this list: ');
+      for (const item of byHand) for (const postId of item.gone) byHandBox.append(makeLink(item.tg.replace(/\d+$/, postId), `Post ${postId}`), ' ');
     }
-    link.get('file') ? play(link) : player.close();
+    showAction();
+
+    if (!link.get('file')) return player.close();
+    showDetails(link);
+    if (link.get('file') !== playingKey) play(link);
   }
 
-  async function play(link) {
-    const hash = location.hash;
-    const isImage = link.get('kind') === 'image';
+  // Everything in the player but the media: it can change while the video plays on.
+  const downloadLink = document.createElement('a');
+  downloadLink.textContent = 'Download';
+  const checkButton = document.createElement('button');
+  checkButton.textContent = 'Check the ad now';
+  function showDetails(link) {
     const item = items.find(item => getKey(item) === link.get('file'));
-    mediaBox.textContent = 'Loading…';
     shareButton.textContent = 'Share';
     removeButton.hidden = !item; // only a creative from the list can go to the trash
     removeButton.textContent = item?.deleted ? 'Restore' : 'Move to trash';
     byId('text').textContent = item?.text || '';
+    byId('noteText').textContent = item?.note || '';
 
-    // the advertiser name searches this page, the link next to it opens all its ads in the Ad Library
+    // the advertiser name searches this page, the link under it opens all its ads in the Ad Library
     const advertiser = byId('advertiser');
     advertiser.replaceChildren();
     if (item?.advertiser) {
       const name = document.createElement('a');
-      name.href = makeHash({ board: null, q: item.advertiser });
+      name.href = makeHash({ board: null, trash: null, q: item.advertiser });
       name.textContent = item.advertiser;
       advertiser.append(name);
       if (isWebLink(item.advertiserUrl)) advertiser.append(makeLink(item.advertiserUrl, 'All ads of this advertiser'));
     }
-    byId('facts').replaceChildren(...(!item ? [] : item.deleted ? makeSigns(item) : getDays(item) == null ? [] : [makeSign(getDays(item), 'days'), `since ${item.started}`]));
+
+    // in the player the copies have their own block with links, so the signs show the days only
+    byId('facts').replaceChildren(...(!item ? [] : item.deleted ? makeSigns(item) : getDays(item) == null ? []
+      : [makeSign(getDays(item), item.stopped ? 'days, stopped' : 'days'), `since ${item.started}`]));
+    byId('checked').textContent = !item?.checked ? '' : item.missing ? `Not in the Ad Library on ${item.checked}.`
+      : item.stopped ? `Stopped on ${item.stopped}. Checked on ${item.checked}.` : `Still running on ${item.checked}.`;
+
+    // a click on a tag searches this page
+    byId('tagList').replaceChildren(...(item?.tags || []).map(tag => {
+      const a = document.createElement('a');
+      a.href = makeHash({ board: null, trash: null, q: tag });
+      a.textContent = '#' + tag;
+      return a;
+    }));
 
     // "Copies: 3" and under it the links to every ad that uses the same creative
     const copyIds = (item?.copies || []).filter(id => /^\d+$/.test(id));
@@ -400,32 +500,110 @@
     for (const [url, text] of [[link.get('ad'), 'Open the ad'], [item?.landing, 'Landing page'], [link.get('tg'), 'Open in Telegram']]) {
       if (isWebLink(url)) links.append(makeLink(url, text));
     }
+    checkButton.hidden = !item || Boolean(item.deleted) || !isAdLink(item.ad);
+    links.append(downloadLink, checkButton);
 
+    const editor = byId('editor');
+    editor.hidden = !item || Boolean(item.deleted);
+    if (item) {
+      fillBoards(byId('board'));
+      byId('board').value = item.board;
+      byId('tags').value = (item.tags || []).join(', ');
+      byId('note').value = item.note || '';
+    }
+
+    const index = shownList.findIndex(shown => getKey(shown) === link.get('file'));
+    byId('previous').disabled = index < 1;
+    byId('next').disabled = index < 0 || index >= shownList.length - 1;
     if (!player.open) player.showModal();
+  }
+
+  async function play(link) {
+    const key = playingKey = link.get('file');
+    const isImage = link.get('kind') === 'image';
+    mediaBox.textContent = 'Loading…';
+    downloadLink.hidden = true;
+    speedSelect.hidden = isImage;
     try {
-      const url = await getFileUrl(link.get('file').split(','), isImage ? 'image/jpeg' : 'video/mp4');
-      if (location.hash !== hash) return; // the user has already opened something else
+      const url = await getFileUrl(key.split(','), isImage ? 'image/jpeg' : 'video/mp4');
+      if (playingKey !== key) return; // the user has already opened something else
       const media = document.createElement(isImage ? 'img' : 'video');
       media.src = url;
-      if (!isImage) media.controls = media.autoplay = true;
+      if (!isImage) {
+        media.controls = media.autoplay = true;
+        media.defaultPlaybackRate = media.playbackRate = Number(speedSelect.value);
+      }
       mediaBox.replaceChildren(media);
+      downloadLink.href = url;
+      downloadLink.download = `${link.get('ad')?.match(/id=(\d+)$/)?.[1] || 'creative'}.${isImage ? 'jpg' : 'mp4'}`;
+      downloadLink.hidden = false;
     } catch (error) {
-      mediaBox.textContent = 'Error: ' + error.message;
+      if (playingKey === key) mediaBox.textContent = 'Error: ' + error.message;
     }
   }
+
+  // "Previous" and "next" go through the creatives on the screen. The arrow keys do the same.
+  function step(change) {
+    const index = shownList.findIndex(item => getKey(item) === getLink().get('file'));
+    if (index >= 0 && shownList[index + change]) location.hash = getItemHash(shownList[index + change]);
+  }
+  byId('previous').onclick = () => step(-1);
+  byId('next').onclick = () => step(1);
+  player.addEventListener('keydown', event => {
+    if (event.target.matches('input, textarea, select, video')) return; // the arrows have their own work there
+    if (event.key === 'ArrowLeft') step(-1);
+    if (event.key === 'ArrowRight') step(1);
+  });
+
+  // The speed stays the same for the next videos and the next visits.
+  speedSelect.value = localStorage.speed || '1';
+  speedSelect.onchange = () => {
+    localStorage.speed = speedSelect.value;
+    const video = mediaBox.querySelector('video');
+    if (video) video.playbackRate = Number(speedSelect.value);
+  };
 
   // The address of the page already holds the open creative, so the link to share is the address.
   shareButton.onclick = () => copyLink(shareButton, location.href);
 
   removeButton.onclick = async () => {
     const item = items.find(item => getKey(item) === getLink().get('file'));
-    if (await setTrash([getKey(item)], !item.deleted)) player.close();
+    if (await edit([getKey(item)], { toTrash: !item.deleted })) player.close();
   };
   actionButton.onclick = async () => {
-    if (await setTrash([...selected], !isInTrash())) show();
+    if (await edit([...selected], { toTrash: !isInTrash() })) show();
+  };
+  moveSelect.onchange = async () => {
+    const board = readBoard(moveSelect);
+    moveSelect.value = '';
+    if (board && await edit([...selected], { board })) show();
+  };
+  renameButton.onclick = async () => {
+    const board = getLink().get('board');
+    const name = cleanBoard(prompt('New name of the board', board) || '');
+    const keys = items.filter(item => !item.deleted && item.board === board).map(getKey);
+    if (name && name !== board && await edit(keys, { board: name })) location.hash = makeHash({ board: name });
+  };
+  byId('saveEdit').onclick = async () => {
+    const board = readBoard(byId('board'));
+    if (board && await edit([getLink().get('file')], { board, tags: byId('tags').value.split(','), note: byId('note').value })) show();
+  };
+
+  // Looks at the ad in the Ad Library again: the extension opens it in a tab for a moment
+  // and writes down if the ad still runs.
+  checkButton.onclick = async () => {
+    checkButton.textContent = 'Checking…';
+    try {
+      takeChanged((await ask({ check: getLink().get('file') })).creatives);
+      show();
+    } catch (error) {
+      alert('Error: ' + error.message);
+    }
+    checkButton.textContent = 'Check the ad now';
   };
 
   player.addEventListener('close', () => {
+    playingKey = null;
     mediaBox.replaceChildren(); // this stops the video
     if (getLink().has('file')) location.hash = makeHash();
   });
@@ -436,9 +614,18 @@
   };
   sortSelect.onchange = () => location.hash = makeHash({ sort: sortSelect.value });
 
+  const isOlder = (version, needed) => {
+    const [a, b] = [version, needed].map(text => text.split('.').map(Number));
+    return a[0] !== b[0] ? a[0] < b[0] : (a[1] || 0) < (b[1] || 0);
+  };
+
   // The extension says "ready" when it is on this page: without it the page cannot load anything.
   addEventListener('message', async event => {
     if (event.source !== window || !event.data?.creativeSaverReady) return;
+    // an extension that is older than this page cannot do some of the things the page asks for
+    const version = String(event.data.version || '1.0');
+    byId('update').hidden = !isOlder(version, NEEDED_VERSION);
+    byId('update').textContent = `Your Creative Saver extension is version ${version}, and this page needs ${NEEDED_VERSION} or newer. Ask your team for the new folder and press "reload" in chrome://extensions.`;
     byId('tools').hidden = false;
     byId('title').textContent = 'Creatives';
     grid.textContent = 'Loading…';
