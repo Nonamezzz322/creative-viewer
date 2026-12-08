@@ -16,7 +16,9 @@
   .tile { position: relative; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 8px; background: #222; }
   .tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .tile img:not([src]) { visibility: hidden; }
-  .tile[data-kind="video"]::after { content: "▶"; position: absolute; inset: auto auto 8px 8px; padding: 2px 8px; border-radius: 12px; background: #000a; color: #fff; text-decoration: none; }
+  .tile a { display: block; height: 100%; }
+  .tile button { position: absolute; top: 8px; right: 8px; font: inherit; font-size: 13px; padding: 2px 8px; border: 0; border-radius: 12px; background: #000a; color: #fff; cursor: pointer; }
+  .tile[data-kind="video"]::after { content: "▶"; position: absolute; inset: auto auto 8px 8px; padding: 2px 8px; border-radius: 12px; background: #000a; color: #fff; pointer-events: none; }
   dialog { box-sizing: border-box; width: min(520px, 100vw); max-height: 100vh; padding: 16px; border: 0; border-radius: 12px; background: #1c1c1c; color: #eee; }
   dialog::backdrop { background: #000c; }
   dialog form { display: flex; justify-content: flex-end; gap: 8px; }
@@ -120,18 +122,23 @@
       waiting.length = 0;
       const boardItems = items.filter(item => !board || item.board === board).reverse();
       grid.replaceChildren(...boardItems.map(item => {
-        const tile = document.createElement('a');
+        const tile = document.createElement('div');
         tile.className = 'tile';
         tile.dataset.kind = item.kind;
-        tile.ariaLabel = `${item.kind} #${item.board}`;
-        tile.href = '#' + new URLSearchParams({ ...(board ? { board } : {}), file: item.files.join(','), kind: item.kind, ad: item.ad, tg: item.tg });
+        const link = document.createElement('a');
+        link.ariaLabel = `${item.kind} #${item.board}`;
+        link.href = '#' + new URLSearchParams({ ...(board ? { board } : {}), file: item.files.join(','), kind: item.kind, ad: item.ad, tg: item.tg });
         if (item.preview) {
           const img = document.createElement('img');
           img.alt = '';
           img.dataset.file = item.preview;
           nearScreen.observe(img);
-          tile.append(img);
+          link.append(img);
         }
+        const share = document.createElement('button');
+        share.textContent = 'Share';
+        share.onclick = () => copyLink(share, link.href);
+        tile.append(link, share);
         return tile;
       }));
       if (!boardItems.length) grid.textContent = 'No shared creatives here yet. Press Share on a creative in the extension.';
@@ -170,12 +177,16 @@
     }
   }
 
+  function copyLink(button, url) {
+    navigator.clipboard.writeText(url).then(
+      () => button.textContent = 'Link copied ✓',
+      error => button.textContent = 'Error: ' + error.message,
+    );
+  }
+
   // The address of the page already holds the open creative, so the link to share is the address.
   const shareButton = document.getElementById('share');
-  shareButton.onclick = () => navigator.clipboard.writeText(location.href).then(
-    () => shareButton.textContent = 'Link copied ✓',
-    error => shareButton.textContent = 'Error: ' + error.message,
-  );
+  shareButton.onclick = () => copyLink(shareButton, location.href);
 
   player.addEventListener('close', () => {
     mediaBox.replaceChildren(); // this stops the video
