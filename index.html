@@ -601,8 +601,17 @@
     }
     event.target.disabled = false;
   };
+  // "+ New board" in the player asks for the name at once and shows the new board as the choice.
+  // The creative goes there when "Save" is pressed.
+  byId('board').onchange = event => {
+    const select = event.target;
+    if (select.value !== NEW_BOARD) return;
+    const name = cleanBoard(prompt('Name of the new board') || '');
+    if (name && ![...select.options].some(option => option.value === name)) select.add(new Option('#' + name, name), select.options.length - 1);
+    select.value = name || items.find(item => getKey(item) === getLink().get('file')).board; // no name: back to the board of the creative
+  };
   byId('saveEdit').onclick = async () => {
-    const board = readBoard(byId('board'));
+    const board = byId('board').value;
     if (board && await edit([getLink().get('file')], { board, tags: byId('tags').value.split(','), note: byId('note').value })) show();
   };
 
