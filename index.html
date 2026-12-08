@@ -19,7 +19,7 @@
   .tile[data-kind="video"]::after { content: "▶"; position: absolute; inset: auto auto 8px 8px; padding: 2px 8px; border-radius: 12px; background: #000a; color: #fff; text-decoration: none; }
   dialog { box-sizing: border-box; width: min(520px, 100vw); max-height: 100vh; padding: 16px; border: 0; border-radius: 12px; background: #1c1c1c; color: #eee; }
   dialog::backdrop { background: #000c; }
-  dialog form { text-align: right; }
+  dialog form { display: flex; justify-content: flex-end; gap: 8px; }
   dialog button { font: inherit; padding: 4px 12px; border: 1px solid #444; border-radius: 6px; background: none; color: inherit; cursor: pointer; }
   #media { display: grid; place-items: center; min-height: 120px; margin: 12px 0; }
   #media img, #media video { max-width: 100%; max-height: 60vh; border-radius: 8px; }
@@ -32,7 +32,7 @@
 <nav id="boards" aria-label="Boards"></nav>
 <main id="grid">To see the creatives, install the Creative Saver extension from your team and open this page again.</main>
 <dialog id="player" aria-label="Creative">
-  <form method="dialog"><button>Close</button></form>
+  <form method="dialog"><button type="button" id="share">Share</button><button>Close</button></form>
   <div id="media"></div>
   <p id="text"></p>
   <nav id="links" aria-label="Links"></nav>
@@ -143,6 +143,7 @@
     const hash = location.hash;
     const isImage = link.get('kind') === 'image';
     mediaBox.textContent = 'Loading…';
+    shareButton.textContent = 'Share';
     document.getElementById('text').textContent = items.find(item => item.files.join(',') === link.get('file'))?.text || '';
     const links = document.getElementById('links');
     links.replaceChildren();
@@ -168,6 +169,13 @@
       mediaBox.textContent = 'Error: ' + error.message;
     }
   }
+
+  // The address of the page already holds the open creative, so the link to share is the address.
+  const shareButton = document.getElementById('share');
+  shareButton.onclick = () => navigator.clipboard.writeText(location.href).then(
+    () => shareButton.textContent = 'Link copied ✓',
+    error => shareButton.textContent = 'Error: ' + error.message,
+  );
 
   player.addEventListener('close', () => {
     mediaBox.replaceChildren(); // this stops the video
