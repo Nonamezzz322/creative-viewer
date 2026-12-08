@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Creative Saver</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Sans+Condensed:wght@300;500;700&display=swap">
@@ -36,7 +37,7 @@
   #action:hover, #share:hover { border-color: var(--violet-light); background: var(--violet-light); color: var(--black); }
 
   header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; padding: 28px var(--side); }
-  .name { font: 500 22px/1 "Fira Sans Condensed", sans-serif; color: var(--white); text-decoration: none; }
+  .name { display: inline-flex; align-items: center; gap: 10px; font: 500 22px/1 "Fira Sans Condensed", sans-serif; color: var(--white); text-decoration: none; }
   #tools { display: flex; flex-wrap: wrap; gap: 16px 24px; }
   #tools input, #tools select { font: 300 18px/1.2 "Fira Sans Condensed", "Arial Narrow", sans-serif; padding: 6px 2px; border: 0; border-bottom: 1px solid var(--dim); border-radius: 0; background: none; color: var(--white); }
   #tools input { width: 220px; }
@@ -129,7 +130,7 @@
 <!-- This page has no keys. The Creative Saver extension works on this page and loads the creatives from the team storage. -->
 <p id="update" hidden></p>
 <header>
-  <a class="name" href="#">Creative Saver</a>
+  <a class="name" href="#"><img src="icon.svg" alt="" width="32" height="32">Creative Saver</a>
   <div id="tools" hidden>
     <input id="search" type="search" placeholder="Search" aria-label="Search">
     <select id="sort" aria-label="Sort">

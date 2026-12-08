@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Creative Saver: a bookmark with a play sign, "a saved video". Black tile, one violet, a soft light behind. -->
+  <defs>
+    <radialGradient id="light" cx="50%" cy="46%" r="52%">
+      <stop offset="0" stop-color="#9449ff" stop-opacity=".75"/>
+      <stop offset="1" stop-color="#9449ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="violet" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b78aff"/>
+      <stop offset="1" stop-color="#8a3dfa"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="#000"/>
+  <rect width="128" height="128" rx="28" fill="url(#light)"/>
+  <path d="M44 20h40a10 10 0 0 1 10 10v78L64 88 34 108V30a10 10 0 0 1 10-10z" fill="url(#violet)"/>
+  <path d="M55 37v32l26-16z" fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round"/>
+</svg>
