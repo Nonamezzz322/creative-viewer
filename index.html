@@ -33,8 +33,8 @@
 
   button { font: 500 16px/1 "Fira Sans Condensed", "Arial Narrow", sans-serif; padding: 10px 18px; border: 1px solid var(--dim); border-radius: 12px; background: none; color: var(--white); cursor: pointer; }
   button:hover { border-color: var(--white); }
-  #action, #share { border-color: var(--violet); background: var(--violet); }
-  #action:hover, #share:hover { border-color: var(--violet-light); background: var(--violet-light); color: var(--black); }
+  #action, #share, #applyFilters { border-color: var(--violet); background: var(--violet); }
+  #action:hover, #share:hover, #applyFilters:hover { border-color: var(--violet-light); background: var(--violet-light); color: var(--black); }
 
   header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; padding: 28px var(--side); }
   .name { display: inline-flex; align-items: center; gap: 10px; font: 500 22px/1 "Fira Sans Condensed", sans-serif; color: var(--white); text-decoration: none; }
@@ -66,8 +66,9 @@
   .tile a::after { content: ""; position: absolute; inset: 55% 0 0; background: linear-gradient(transparent, rgba(0, 0, 0, .85)); pointer-events: none; }
   .tile button { position: absolute; top: 10px; right: 10px; padding: 6px 12px; border-color: rgba(255, 255, 255, .25); border-radius: 999px; background: rgba(0, 0, 0, .6); font-size: 14px; }
   .tile button:hover { border-color: var(--violet); background: var(--violet); }
-  .tile input { position: absolute; top: 10px; left: 10px; width: 24px; height: 24px; margin: 0; appearance: none; border: 2px solid rgba(255, 255, 255, .7); border-radius: 7px; background: rgba(0, 0, 0, .5); cursor: pointer; }
-  .tile input:checked { border-color: var(--violet); background: var(--violet) url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>') center / 16px no-repeat; }
+  .tile input, #filters [type="checkbox"] { width: 24px; height: 24px; margin: 0; padding: 0; appearance: none; border: 2px solid rgba(255, 255, 255, .7); border-radius: 7px; background: rgba(0, 0, 0, .5); cursor: pointer; }
+  .tile input { position: absolute; top: 10px; left: 10px; }
+  .tile input:checked, #filters [type="checkbox"]:checked { border-color: var(--violet); background: var(--violet) url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>') center / 16px no-repeat; }
   .tile[data-kind="video"]::after { content: "▶"; position: absolute; right: 12px; bottom: 10px; font-size: 13px; color: var(--mist); pointer-events: none; }
 
   /* the signs of a strong ad: a heavy number with a light word */
@@ -76,11 +77,11 @@
   .tile .signs { position: absolute; left: 12px; bottom: 10px; pointer-events: none; }
 
   dialog { width: min(980px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 24px; overflow: auto; border: 1px solid rgba(148, 73, 255, .45); border-radius: 24px; background: var(--coal); color: var(--white); }
-  dialog[open] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: 24px 32px; align-items: start; }
+  #player[open] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: 24px 32px; align-items: start; }
   dialog::backdrop { background: rgba(0, 0, 0, .82); }
   dialog p { margin: 0 0 20px; }
   dialog p:empty { display: none; }
-  dialog form { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-bottom: 28px; }
+  #player form { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-bottom: 28px; }
   /* the creative stays in view while the long column next to it scrolls */
   #media { position: sticky; top: 0; display: grid; place-items: center; min-height: 240px; color: var(--mist); }
   /* the one loud thing on the page: the open creative stands in violet light */
@@ -100,7 +101,7 @@
   #update { margin: 0; padding: 12px var(--side); background: var(--violet); font-weight: 500; }
   #byHand { max-width: 70ch; padding: 0 var(--side) 80px; color: var(--mist); }
   #byHand a { margin-right: 12px; font-weight: 500; white-space: nowrap; }
-  dialog form .gap { flex: 1; }
+  #player form .gap { flex: 1; }
   #tagList a { display: inline-block; margin: 0 8px 6px 0; padding: 2px 10px; border: 1px solid var(--violet); border-radius: 999px; font-weight: 500; text-decoration: none; }
   #tagList a:hover { background: var(--violet); color: var(--white); }
   /* the note of the team stands apart from the text of the ad */
@@ -113,8 +114,17 @@
   details select, details input, details textarea { display: block; width: 100%; margin-top: 4px; font-weight: 300; background: var(--black); }
   details button { margin-top: 14px; }
 
+  /* the filters window */
+  #filters { width: min(440px, calc(100vw - 32px)); }
+  #filters h2 { margin: 0 0 24px; font: 700 32px/1 "Fira Sans Condensed", "Arial Narrow", sans-serif; text-transform: uppercase; }
+  #filters fieldset { margin: 0 0 20px; padding: 0; border: 0; }
+  #filters legend { margin-bottom: 10px; padding: 0; font-weight: 500; }
+  #filters label { display: inline-flex; align-items: center; gap: 8px; margin: 0 20px 10px 0; color: var(--mist); }
+  #filters [type="number"] { width: 84px; }
+  #filters .buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-top: 20px; border-top: 1px solid var(--line); }
+
   @media (max-width: 760px) {
-    dialog[open] { grid-template-columns: minmax(0, 1fr); }
+    #player[open] { grid-template-columns: minmax(0, 1fr); }
     #media { position: static; }
     #media img, #media video { max-height: 60vh; }
     #tools input { width: 100%; }
@@ -138,6 +148,7 @@
       <option value="copies">Most copies</option>
       <option value="days">Longest running</option>
     </select>
+    <button id="openFilters">Filters</button>
   </div>
 </header>
 <section id="view">
@@ -179,6 +190,27 @@
     </details>
   </div>
 </dialog>
+<dialog id="filters" aria-label="Filters">
+  <form method="dialog" id="filterForm">
+    <h2>Filters</h2>
+    <fieldset><legend>Boards</legend><div id="filterBoards"></div></fieldset>
+    <fieldset>
+      <legend>Copies of the ad</legend>
+      <label>from <input type="number" min="1" name="minCopies"></label>
+      <label>to <input type="number" min="1" name="maxCopies"></label>
+    </fieldset>
+    <fieldset>
+      <legend>Days in the Ad Library</legend>
+      <label>from <input type="number" min="0" name="minDays"></label>
+      <label>to <input type="number" min="0" name="maxDays"></label>
+    </fieldset>
+    <div class="buttons">
+      <button type="button" id="resetFilters">Reset</button>
+      <button type="button" id="closeFilters">Close</button>
+      <button id="applyFilters">Show</button>
+    </div>
+  </form>
+</dialog>
 <script>
   const DAY = 24 * 60 * 60 * 1000;
   const TRASH_TIME = 7 * DAY; // a creative stays in the trash for 7 days, then it is deleted for good
@@ -201,14 +233,16 @@
   let itemsVersion = 0; // grows when the list changes
   let shownGrid = null;
   let shownView = null;
+  let shownBoards = []; // the boards on the screen: none means all boards
   let shownList = []; // the creatives on the screen, in their order: for "previous" and "next" in the player
   let playingKey = null; // the creative that the player shows now
   let lastAsk = 0;
   const selected = new Set(); // the tiles with a tick, by the file IDs of their creatives
 
   // Everything after "#" in the address is the state of the page:
-  // the list (board or trash, search, sort) and the open creative (file, kind, ad, tg).
-  const LIST_KEYS = ['board', 'trash', 'q', 'sort'];
+  // the list (boards or trash, search, sort, filters) and the open creative (file, kind, ad, tg).
+  const RANGE_KEYS = ['minCopies', 'maxCopies', 'minDays', 'maxDays']; // the filters by numbers
+  const LIST_KEYS = ['board', 'trash', 'q', 'sort', ...RANGE_KEYS];
   const getLink = () => new URLSearchParams(location.hash.slice(1));
 
   // Gives a new address. The list parts stay as they are now when "changes" does not name them.
@@ -403,40 +437,49 @@
     const trash = items.filter(item => item.deleted && !item.gone);
     const byHand = items.filter(item => item.gone); // deleted for good, but their posts are still in the channel
     const boards = getBoards();
-    const board = !inTrash && boards.includes(link.get('board')) ? link.get('board') : null; // a board that is gone shows all boards
+    // the address can name some boards, with commas; a board that is gone is left out
+    shownBoards = inTrash ? [] : (link.get('board') || '').split(',').filter(name => boards.includes(name));
+    const ranges = RANGE_KEYS.map(key => link.get(key) ? Number(link.get(key)) : null);
     const search = link.get('q') || '';
     const sort = link.get('sort') || '';
     if (searchInput.value !== search) searchInput.value = search;
     sortSelect.value = sort;
 
     // ticks are for one view: another board or the trash starts with no ticks
-    if (shownView !== board + '|' + inTrash) selected.clear();
-    shownView = board + '|' + inTrash;
+    const viewKey = shownBoards + '|' + inTrash;
+    if (shownView !== viewKey) selected.clear();
+    shownView = viewKey;
 
-    const gridKey = [board, inTrash, search, sort, itemsVersion].join('|');
+    const gridKey = [viewKey, search, sort, ranges, itemsVersion].join('|');
     if (gridKey !== shownGrid) {
       shownGrid = gridKey;
-      const isFound = item => [item.text, item.advertiser, item.board, item.note, ...(item.tags || [])].join(' ').toLowerCase().includes(search.toLowerCase());
+      // a filter by a number takes only the creatives where this number is known
+      const isInRange = (value, min, max) => (min == null || (value != null && value >= min)) && (max == null || (value != null && value <= max));
+      const isFound = item => [item.text, item.advertiser, item.board, item.note, ...(item.tags || [])].join(' ').toLowerCase().includes(search.toLowerCase())
+        && isInRange(getCopyCount(item), ranges[0], ranges[1]) && isInRange(getDays(item), ranges[2], ranges[3]);
       const found = live.filter(isFound);
 
       boardsNav.replaceChildren(...[null, ...boards].map(name => {
         const count = found.filter(item => !name || item.board === name).length;
-        return makeBoardLink(name ? '#' + name : 'All', count, makeHash({ board: name, trash: null }), name === board && !inTrash);
+        const isCurrent = !inTrash && (name ? shownBoards.length === 1 && shownBoards[0] === name : !shownBoards.length);
+        return makeBoardLink(name ? '#' + name : 'All', count, makeHash({ board: name, trash: null }), isCurrent);
       }));
       if (trash.length || byHand.length || inTrash) boardsNav.append(makeBoardLink('Trash', trash.length, makeHash({ board: null, trash: '1' }), inTrash));
-      byId('title').textContent = inTrash ? 'Trash' : board ? '#' + board : 'All creatives';
-      renameButton.hidden = !board;
+      byId('title').textContent = inTrash ? 'Trash' : shownBoards.length === 1 ? '#' + shownBoards[0] : shownBoards.length ? `${shownBoards.length} boards` : 'All creatives';
+      const filterCount = ranges.filter(value => value != null).length + (shownBoards.length ? 1 : 0);
+      byId('openFilters').textContent = filterCount ? `Filters (${filterCount})` : 'Filters';
+      renameButton.hidden = shownBoards.length !== 1;
       byId('empty').hidden = !inTrash || !trash.length;
       fillBoards(moveSelect, 'Move to board…');
 
-      shownList = (inTrash ? trash.filter(isFound) : found.filter(item => !board || item.board === board)).reverse(); // the newest first
+      shownList = (inTrash ? trash.filter(isFound) : found.filter(item => !shownBoards.length || shownBoards.includes(item.board))).reverse(); // the newest first
       if (sort === 'copies') shownList.sort((a, b) => getCopyCount(b) - getCopyCount(a));
       if (sort === 'days') shownList.sort((a, b) => (getDays(b) ?? -1) - (getDays(a) ?? -1));
 
       nearScreen.disconnect();
       waiting.length = 0;
       grid.replaceChildren(...shownList.map(makeTile));
-      if (!shownList.length) grid.textContent = inTrash ? 'The trash is empty.' : items.length ? 'Nothing found. Try other words or another board.' : 'No shared creatives here yet. Press Share on an ad in the Ad Library, and it shows up here.';
+      if (!shownList.length) grid.textContent = inTrash && !trash.length ? 'The trash is empty.' : items.length ? 'Nothing found. Change the search or the filters.' : 'No shared creatives here yet. Press Share on an ad in the Ad Library, and it shows up here.';
 
       // the posts that the bot could not delete: a person deletes them in Telegram, then they leave this list
       const byHandBox = byId('byHand');
@@ -582,7 +625,7 @@
     if (board && await edit([...selected], { board })) show();
   };
   renameButton.onclick = async () => {
-    const board = getLink().get('board');
+    const board = shownBoards[0];
     const name = cleanBoard(prompt('New name of the board', board) || '');
     const keys = items.filter(item => !item.deleted && item.board === board).map(getKey);
     if (name && name !== board && await edit(keys, { board: name })) location.hash = makeHash({ board: name });
@@ -615,6 +658,36 @@
     const board = byId('board').value;
     if (board && await edit([getLink().get('file')], { board, tags: byId('tags').value.split(','), note: byId('note').value })) show();
   };
+
+  // The filters window: boards, copies of the ad, days in the Ad Library.
+  // "Show" puts the choice into the address, like the board links and the search do.
+  const filtersWindow = byId('filters');
+  const filterForm = byId('filterForm');
+  byId('openFilters').onclick = () => {
+    byId('filterBoards').replaceChildren(...getBoards().map(name => {
+      const label = document.createElement('label');
+      const tick = document.createElement('input');
+      tick.type = 'checkbox';
+      tick.name = 'board';
+      tick.value = name;
+      tick.checked = shownBoards.includes(name);
+      label.append(tick, '#' + name);
+      return label;
+    }));
+    for (const key of RANGE_KEYS) filterForm.elements[key].value = getLink().get(key) || '';
+    filtersWindow.showModal();
+  };
+  filterForm.onsubmit = () => {
+    const choice = new FormData(filterForm);
+    const changes = { board: choice.getAll('board').join(','), ...Object.fromEntries(RANGE_KEYS.map(key => [key, choice.get(key)])) };
+    if (changes.board) changes.trash = null; // boards are for live creatives: leave the trash
+    location.hash = makeHash(changes);
+  };
+  byId('resetFilters').onclick = () => {
+    filtersWindow.close();
+    location.hash = makeHash({ board: null, ...Object.fromEntries(RANGE_KEYS.map(key => [key, null])) });
+  };
+  byId('closeFilters').onclick = () => filtersWindow.close();
 
   // Looks at the ad in the Ad Library again: the extension opens it in a tab for a moment
   // and writes down if the ad still runs.
