@@ -6,33 +6,189 @@
 <meta name="robots" content="noindex">
 <title>Creative Saver</title>
 <style>
-  body { box-sizing: border-box; min-height: 100vh; margin: 0; padding: 24px 16px; display: flex; flex-direction: column; align-items: center; gap: 16px; font: 16px system-ui; background: #111; color: #eee; }
-  main { flex: 1; display: grid; place-items: center; max-width: 480px; text-align: center; }
-  main img, main video { max-width: 100%; max-height: 80vh; border-radius: 8px; }
-  nav { display: flex; gap: 24px; }
+  body { margin: 0; font: 15px system-ui; background: #111; color: #eee; }
   a { color: #8ab4f8; }
+  #boards { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; background: #111; border-bottom: 1px solid #333; }
+  #boards:empty { display: none; }
+  #boards a { padding: 6px 12px; border: 1px solid #444; border-radius: 16px; color: #eee; text-decoration: none; }
+  #boards a[aria-current] { background: #8ab4f8; border-color: #8ab4f8; color: #111; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; padding: 16px; }
+  .tile { position: relative; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 8px; background: #222; }
+  .tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .tile img:not([src]) { visibility: hidden; }
+  .tile[data-kind="video"]::after { content: "▶"; position: absolute; inset: auto auto 8px 8px; padding: 2px 8px; border-radius: 12px; background: #000a; color: #fff; text-decoration: none; }
+  dialog { box-sizing: border-box; width: min(520px, 100vw); max-height: 100vh; padding: 16px; border: 0; border-radius: 12px; background: #1c1c1c; color: #eee; }
+  dialog::backdrop { background: #000c; }
+  dialog form { text-align: right; }
+  dialog button { font: inherit; padding: 4px 12px; border: 1px solid #444; border-radius: 6px; background: none; color: inherit; cursor: pointer; }
+  #media { display: grid; place-items: center; min-height: 120px; margin: 12px 0; }
+  #media img, #media video { max-width: 100%; max-height: 60vh; border-radius: 8px; }
+  #text { max-height: 8em; overflow: auto; white-space: pre-line; color: #bbb; }
+  #links { display: flex; gap: 24px; }
 </style>
 </head>
 <body>
-<!-- This page has no keys. The Creative Saver extension finds this block and puts the video or image into it. -->
-<main id="creative-saver-view">To watch this creative, install the Creative Saver extension from your team and open this link again.</main>
-<nav id="links" aria-label="Links"></nav>
+<!-- This page has no keys. The Creative Saver extension works on this page and loads the creatives from the team storage. -->
+<nav id="boards" aria-label="Boards"></nav>
+<main id="grid">To see the creatives, install the Creative Saver extension from your team and open this page again.</main>
+<dialog id="player" aria-label="Creative">
+  <form method="dialog"><button>Close</button></form>
+  <div id="media"></div>
+  <p id="text"></p>
+  <nav id="links" aria-label="Links"></nav>
+</dialog>
 <script>
-  // Everything after "#" in the link: the file ID in Telegram, the ad page and the Telegram post.
-  const link = new URLSearchParams(location.hash.slice(1));
-  if (!link.get('file')) document.getElementById('creative-saver-view').textContent = 'This link has no creative.';
-  for (const [name, text] of [['ad', 'Open the ad'], ['tg', 'Open in Telegram']]) {
-    const url = link.get(name);
-    if (!/^https:\/\//.test(url)) continue; // anyone can write a link: take web links only
-    const a = document.createElement('a');
-    a.href = url;
-    a.target = '_blank';
-    a.rel = 'noopener';
-    a.textContent = text;
-    document.getElementById('links').append(a);
+  const boardsNav = document.getElementById('boards');
+  const grid = document.getElementById('grid');
+  const player = document.getElementById('player');
+  const mediaBox = document.getElementById('media');
+  let items = null; // the list of shared creatives: null until the extension answers
+  let shownGrid = null;
+  let lastAsk = 0;
+
+  // Everything after "#" in the address is the state of the page: the board and the open creative.
+  const getLink = () => new URLSearchParams(location.hash.slice(1));
+
+  // Asks the extension and waits for its answer.
+  function ask(request) {
+    return new Promise((ok, fail) => {
+      const id = ++lastAsk;
+      addEventListener('message', function onAnswer(event) {
+        if (event.source !== window || event.data?.creativeSaverAnswer !== id) return;
+        removeEventListener('message', onAnswer);
+        event.data.error ? fail(new Error(event.data.error)) : ok(event.data);
+      });
+      postMessage({ creativeSaverAsk: id, ...request });
+    });
   }
-  // a new link in the same tab: start again, so the extension loads the new file
-  addEventListener('hashchange', () => location.reload());
+
+  // Loads a file through the extension once and keeps its address for the next time.
+  const fileUrls = new Map();
+  function getFileUrl(fileIds, type) {
+    const key = fileIds.join(',');
+    if (!fileUrls.has(key)) {
+      fileUrls.set(key, ask({ fileIds, type }).then(answer => answer.url).catch(error => {
+        fileUrls.delete(key);
+        throw error;
+      }));
+    }
+    return fileUrls.get(key);
+  }
+
+  // Previews load when a tile comes near the screen, a few at a time:
+  // Telegram slows a bot down when it asks for too much at once.
+  const waiting = [];
+  let loading = 0;
+  function loadNextPreview() {
+    while (loading < 6 && waiting.length) {
+      const img = waiting.shift();
+      loading++;
+      getFileUrl([img.dataset.file], 'image/jpeg')
+        .then(url => img.src = url, () => {}) // a tile without a preview still opens the creative
+        .finally(() => {
+          loading--;
+          loadNextPreview();
+        });
+    }
+  }
+  const nearScreen = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      nearScreen.unobserve(entry.target);
+      waiting.push(entry.target);
+    }
+    loadNextPreview();
+  }, { rootMargin: '400px' });
+
+  function show() {
+    const link = getLink();
+    const board = link.get('board');
+    const gridKey = board + '|' + items.length;
+    if (gridKey !== shownGrid) {
+      shownGrid = gridKey;
+      // boards are the hashtags of the posts
+      const boards = [...new Set(items.map(item => item.board))];
+      boardsNav.replaceChildren(...[null, ...boards].map(name => {
+        const a = document.createElement('a');
+        a.href = '#' + new URLSearchParams(name ? { board: name } : {});
+        a.textContent = name ? `#${name} (${items.filter(item => item.board === name).length})` : `All (${items.length})`;
+        if (name === board) a.ariaCurrent = 'true';
+        return a;
+      }));
+
+      nearScreen.disconnect();
+      waiting.length = 0;
+      const boardItems = items.filter(item => !board || item.board === board).reverse();
+      grid.replaceChildren(...boardItems.map(item => {
+        const tile = document.createElement('a');
+        tile.className = 'tile';
+        tile.dataset.kind = item.kind;
+        tile.ariaLabel = `${item.kind} #${item.board}`;
+        tile.href = '#' + new URLSearchParams({ ...(board ? { board } : {}), file: item.files.join(','), kind: item.kind, ad: item.ad, tg: item.tg });
+        if (item.preview) {
+          const img = document.createElement('img');
+          img.alt = '';
+          img.dataset.file = item.preview;
+          nearScreen.observe(img);
+          tile.append(img);
+        }
+        return tile;
+      }));
+      if (!boardItems.length) grid.textContent = 'No shared creatives here yet. Press Share on a creative in the extension.';
+    }
+    link.get('file') ? play(link) : player.close();
+  }
+
+  async function play(link) {
+    const hash = location.hash;
+    const isImage = link.get('kind') === 'image';
+    mediaBox.textContent = 'Loading…';
+    document.getElementById('text').textContent = items.find(item => item.files.join(',') === link.get('file'))?.text || '';
+    const links = document.getElementById('links');
+    links.replaceChildren();
+    for (const [name, text] of [['ad', 'Open the ad'], ['tg', 'Open in Telegram']]) {
+      const url = link.get(name);
+      if (!/^https:\/\//.test(url)) continue; // anyone can write a link: take web links only
+      const a = document.createElement('a');
+      a.href = url;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.textContent = text;
+      links.append(a);
+    }
+    if (!player.open) player.showModal();
+    try {
+      const url = await getFileUrl(link.get('file').split(','), isImage ? 'image/jpeg' : 'video/mp4');
+      if (location.hash !== hash) return; // the user has already opened something else
+      const media = document.createElement(isImage ? 'img' : 'video');
+      media.src = url;
+      if (!isImage) media.controls = media.autoplay = true;
+      mediaBox.replaceChildren(media);
+    } catch (error) {
+      mediaBox.textContent = 'Error: ' + error.message;
+    }
+  }
+
+  player.addEventListener('close', () => {
+    mediaBox.replaceChildren(); // this stops the video
+    const link = getLink();
+    if (link.has('file')) location.hash = new URLSearchParams(link.has('board') ? { board: link.get('board') } : {});
+  });
+
+  // The extension says "ready" when it is on this page: without it the page cannot load anything.
+  addEventListener('message', async event => {
+    if (event.source !== window || !event.data?.creativeSaverReady) return;
+    grid.textContent = 'Loading…';
+    let problem = '';
+    items = await ask({}).then(answer => answer.items, error => {
+      problem = error.message;
+      return [];
+    });
+    shownGrid = null;
+    show();
+    if (problem) grid.textContent = 'Error: ' + problem;
+  });
+  addEventListener('hashchange', () => items && show());
 </script>
 </body>
 </html>
