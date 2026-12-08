@@ -33,8 +33,8 @@
 
   button { font: 500 16px/1 "Fira Sans Condensed", "Arial Narrow", sans-serif; padding: 10px 18px; border: 1px solid var(--dim); border-radius: 12px; background: none; color: var(--white); cursor: pointer; }
   button:hover { border-color: var(--white); }
-  #action, #share, #applyFilters { border-color: var(--violet); background: var(--violet); }
-  #action:hover, #share:hover, #applyFilters:hover { border-color: var(--violet-light); background: var(--violet-light); color: var(--black); }
+  #action, #share, #applyFilters, #saveToken { border-color: var(--violet); background: var(--violet); }
+  #action:hover, #share:hover, #applyFilters:hover, #saveToken:hover { border-color: var(--violet-light); background: var(--violet-light); color: var(--black); }
 
   header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; padding: 28px var(--side); }
   .name { display: inline-flex; align-items: center; gap: 10px; font: 500 22px/1 "Fira Sans Condensed", sans-serif; color: var(--white); text-decoration: none; }
@@ -121,6 +121,16 @@
   .way { display: inline-block; margin: 20px 16px 0 0; padding: 10px 18px; border-radius: 12px; background: var(--violet); font-weight: 500; color: var(--white); text-decoration: none; }
   #people { color: var(--mist); }
 
+  /* with the token and no extension the page only shows: the controls that change things are not there */
+  .viewOnly :is(#remove, #editor, #action, #moveTo, #rename, #empty, #check, #checkAll) { display: none !important; }
+  #modeNote { margin: 20px 0 0; max-width: 70ch; color: var(--mist); }
+  #settings { width: min(480px, calc(100vw - 32px)); }
+  #settings h2 { margin: 0 0 20px; font: 700 32px/1 "Fira Sans Condensed", "Arial Narrow", sans-serif; text-transform: uppercase; }
+  #settings p { color: var(--mist); }
+  #settings label { display: block; margin-bottom: 20px; font-weight: 500; }
+  #settings input { display: block; width: 100%; margin-top: 6px; font-weight: 300; background: var(--black); }
+  #settings .buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-top: 20px; border-top: 1px solid var(--line); }
+
   /* the filters window */
   #filters { width: min(440px, calc(100vw - 32px)); }
   #filters h2 { margin: 0 0 24px; font: 700 32px/1 "Fira Sans Condensed", "Arial Narrow", sans-serif; text-transform: uppercase; }
@@ -158,6 +168,7 @@
     </select>
     <button id="openFilters">Filters</button>
   </div>
+  <button id="openSettings">Settings</button>
 </header>
 <section id="view">
   <h1 id="title">This library opens with the extension</h1>
@@ -170,8 +181,9 @@
     <button id="action" hidden></button>
   </div>
 <nav id="signals" aria-label="Strong ads" hidden></nav>
+<p id="modeNote" hidden>You see the library with the bot token, without the extension. You can watch, search, filter and share links. To change something, or to play a video that is kept in parts, use the Creative Saver extension.</p>
 </section>
-<main id="grid">Ask your team for the Creative Saver extension, add it in chrome://extensions and open this page again.</main>
+<main id="grid">Ask your team for the Creative Saver extension, add it in chrome://extensions and open this page again. Or press Settings and enter the token of the team bot: then this page shows the creatives without the extension.</main>
 <section id="byHand" hidden></section>
 <dialog id="player" aria-label="Creative">
   <div id="media"></div>
@@ -202,6 +214,19 @@
     </details>
   </div>
 </dialog>
+<dialog id="settings" aria-label="Settings">
+  <form method="dialog" id="settingsForm">
+    <h2>Settings</h2>
+    <p>With the Creative Saver extension this page needs no settings. Without it, the page can show the creatives of the team when it has the token of the team bot.</p>
+    <label>Bot token <input id="token" type="password" autocomplete="off" placeholder="123456789:ABC…"></label>
+    <p id="tokenNote">The token stays in this browser only. It is a password to the storage of the team: enter it only on your own device.</p>
+    <div class="buttons">
+      <button type="button" id="forgetToken">Forget the token</button>
+      <button type="button" id="closeSettings">Close</button>
+      <button id="saveToken">Save</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="filters" aria-label="Filters">
   <form method="dialog" id="filterForm">
     <h2>Filters</h2>
@@ -230,7 +255,8 @@
 <script>
   const DAY = 24 * 60 * 60 * 1000;
   const TRASH_TIME = 7 * DAY; // a creative stays in the trash for 7 days, then it is deleted for good
-  const NEEDED_VERSION = '1.3'; // the oldest extension that can do everything this page asks for
+  const NEEDED_VERSION = '1.4';
+  const TELEGRAM_CHAT = '-1005829255386'; // the channel of the team: the storage of the creatives // the oldest extension that can do everything this page asks for
   const NEW_BOARD = '+ New board';
   const byId = id => document.getElementById(id);
   const boardsNav = byId('boards');
@@ -284,8 +310,50 @@
     return '#' + next;
   }
 
+  // The data comes in one of two ways: through the extension, or from Telegram with the bot token from the settings.
+  let hasExtension = false;
+  const ask = request => hasExtension ? askExtension(request) : askTelegram(request);
+
+  // ---- Without the extension: the page talks to Telegram itself ----
+
+  const API = 'https://api.telegram.org/';
+  const getToken = () => localStorage.telegramToken || '';
+  async function callTelegram(method, fields = {}) {
+    const response = await fetch(`${API}bot${getToken()}/${method}`, { method: 'POST', body: new URLSearchParams({ chat_id: TELEGRAM_CHAT, ...fields }) });
+    const answer = await response.json();
+    if (!answer.ok) throw new Error(answer.description);
+    return answer.result;
+  }
+  // The address of a file in Telegram. A page may show such a file as a picture or a video, but it may not read it.
+  const getTelegramFileUrl = async fileId => `${API}file/bot${getToken()}/${(await callTelegram('getFile', { file_id: fileId })).file_path}`;
+
+  // The list of creatives is a file in the pinned post. It is written as a small script,
+  // "creativeSaverList([...])": a page may run a script from another site, and so the list gets here.
+  async function loadList() {
+    const { pinned_message: post } = await callTelegram('getChat');
+    if (!post?.document) return [];
+    const script = document.createElement('script');
+    script.src = await getTelegramFileUrl(post.document.file_id);
+    return new Promise((ok, fail) => {
+      window.creativeSaverList = ok;
+      script.onload = () => fail(new Error('the list is in an old form. It gets the new form when someone with the extension 1.4 or newer opens this page or the Ad Library.'));
+      script.onerror = () => fail(new Error('the list did not load'));
+      document.head.append(script);
+    }).finally(() => script.remove());
+  }
+
+  async function askTelegram({ fileIds, edit, check, emptyTrash }) {
+    if (edit || check || emptyTrash) throw new Error('this needs the Creative Saver extension');
+    if (!fileIds) return { items: await loadList() };
+    // a big video is kept as parts, and a page cannot put the parts together: it may not read files of Telegram
+    if (fileIds.length > 1) throw new Error('this video is kept in parts: it plays with the extension, or use "Open in Telegram"');
+    return { url: await getTelegramFileUrl(fileIds[0]) };
+  }
+
+  // ---- With the extension ----
+
   // Asks the extension and waits for its answer.
-  function ask(request) {
+  function askExtension(request) {
     return new Promise((ok, fail) => {
       const id = ++lastAsk;
       addEventListener('message', function onAnswer(event) {
@@ -541,6 +609,7 @@
   const downloadLink = document.createElement('a');
   downloadLink.textContent = 'Download';
   const checkButton = document.createElement('button');
+  checkButton.id = 'check';
   checkButton.textContent = 'Check the ad now';
   function showDetails(link) {
     const item = items.find(item => getKey(item) === link.get('file'));
@@ -722,6 +791,7 @@
 
   // "Check all ads" looks at every ad in the Ad Library again, one by one: about 5 seconds for an ad.
   const checkAllButton = document.createElement('button');
+  checkAllButton.id = 'checkAll';
   checkAllButton.textContent = 'Check all ads';
   checkAllButton.onclick = async () => {
     const ads = items.filter(item => !item.deleted && isAdLink(item.ad));
@@ -819,13 +889,10 @@
     grid.append(key === 'tg' ? document.createElement('br') : '', way);
   }
 
-  // The extension says "ready" when it is on this page: without it the page cannot load anything.
-  addEventListener('message', async event => {
-    if (event.source !== window || !event.data?.creativeSaverReady) return;
-    // an extension that is older than this page cannot do some of the things the page asks for
-    const version = String(event.data.version || '1.0');
-    byId('update').hidden = !isOlder(version, NEEDED_VERSION);
-    byId('update').textContent = `Your Creative Saver extension is version ${version}, and this page needs ${NEEDED_VERSION} or newer. Ask your team for the new folder and press "reload" in chrome://extensions.`;
+  // Loads the list and shows it: through the extension, or from Telegram with the token.
+  async function start() {
+    document.body.classList.toggle('viewOnly', !hasExtension);
+    byId('modeNote').hidden = hasExtension;
     byId('tools').hidden = false;
     byId('title').textContent = 'Creatives';
     grid.textContent = 'Loading…';
@@ -837,8 +904,43 @@
     itemsVersion++;
     show();
     if (problem) grid.textContent = 'Error: ' + problem;
+  }
+
+  // The extension says "ready" when it is on this page.
+  addEventListener('message', event => {
+    if (event.source !== window || !event.data?.creativeSaverReady) return;
+    hasExtension = true;
+    // an extension that is older than this page cannot do some of the things the page asks for
+    const version = String(event.data.version || '1.0');
+    byId('update').hidden = !isOlder(version, NEEDED_VERSION);
+    byId('update').textContent = `Your Creative Saver extension is version ${version}, and this page needs ${NEEDED_VERSION} or newer. Ask your team for the new folder and press "reload" in chrome://extensions.`;
+    start();
   });
+  // No extension after a moment, but a token is in the settings: the page works by itself.
+  if (getToken()) setTimeout(() => hasExtension || start(), 700);
   addEventListener('hashchange', () => items && show());
+
+  // The settings: the bot token for the work without the extension. It is kept in this browser only.
+  const settingsWindow = byId('settings');
+  byId('openSettings').onclick = () => {
+    byId('token').value = getToken();
+    settingsWindow.showModal();
+  };
+  byId('settingsForm').onsubmit = event => {
+    const token = byId('token').value.trim();
+    if (!/^\d+:[\w-]+$/.test(token)) {
+      event.preventDefault(); // the window stays open
+      return byId('tokenNote').textContent = 'This does not look like a bot token. A token is a number, a colon and a line of letters, like 123456789:ABC…';
+    }
+    localStorage.telegramToken = token;
+    if (!hasExtension) start();
+  };
+  byId('forgetToken').onclick = () => {
+    localStorage.removeItem('telegramToken');
+    settingsWindow.close();
+    if (!hasExtension) location.reload();
+  };
+  byId('closeSettings').onclick = () => settingsWindow.close();
 </script>
 </body>
 </html>
