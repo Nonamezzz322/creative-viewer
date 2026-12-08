@@ -144,6 +144,7 @@
   <div class="row">
     <nav id="boards" aria-label="Boards"></nav>
     <button id="rename" hidden>Rename board</button>
+    <button id="empty" hidden>Empty trash</button>
     <select id="moveTo" aria-label="Move to board" hidden></select>
     <button id="action" hidden></button>
   </div>
@@ -180,7 +181,7 @@
 <script>
   const DAY = 24 * 60 * 60 * 1000;
   const TRASH_TIME = 7 * DAY; // a creative stays in the trash for 7 days, then it is deleted for good
-  const NEEDED_VERSION = '1.1'; // the oldest extension that can do everything this page asks for
+  const NEEDED_VERSION = '1.2'; // the oldest extension that can do everything this page asks for
   const NEW_BOARD = '+ New board';
   const byId = id => document.getElementById(id);
   const boardsNav = byId('boards');
@@ -424,6 +425,7 @@
       if (trash.length || byHand.length || inTrash) boardsNav.append(makeBoardLink('Trash', trash.length, makeHash({ board: null, trash: '1' }), inTrash));
       byId('title').textContent = inTrash ? 'Trash' : board ? '#' + board : 'All creatives';
       renameButton.hidden = !board;
+      byId('empty').hidden = !inTrash || !trash.length;
       fillBoards(moveSelect, 'Move to board…');
 
       shownList = (inTrash ? trash.filter(isFound) : found.filter(item => !board || item.board === board)).reverse(); // the newest first
@@ -583,6 +585,21 @@
     const name = cleanBoard(prompt('New name of the board', board) || '');
     const keys = items.filter(item => !item.deleted && item.board === board).map(getKey);
     if (name && name !== board && await edit(keys, { board: name })) location.hash = makeHash({ board: name });
+  };
+  // "Empty trash" does not wait for the 7 days: everything in the trash is deleted for good now.
+  byId('empty').onclick = async event => {
+    const count = items.filter(item => item.deleted && !item.gone).length;
+    if (!confirm(`Delete ${count} creatives for good? They cannot be restored after this.`)) return;
+    event.target.disabled = true;
+    try {
+      items = (await ask({ emptyTrash: true })).items;
+      itemsVersion++;
+      selected.clear();
+      show();
+    } catch (error) {
+      alert('Error: ' + error.message);
+    }
+    event.target.disabled = false;
   };
   byId('saveEdit').onclick = async () => {
     const board = readBoard(byId('board'));
