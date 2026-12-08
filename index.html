@@ -119,6 +119,7 @@
   #filters h2 { margin: 0 0 24px; font: 700 32px/1 "Fira Sans Condensed", "Arial Narrow", sans-serif; text-transform: uppercase; }
   #filters fieldset { margin: 0 0 20px; padding: 0; border: 0; }
   #filters legend { margin-bottom: 10px; padding: 0; font-weight: 500; }
+  #filters fieldset div { max-height: 132px; overflow: auto; }
   #filters label { display: inline-flex; align-items: center; gap: 8px; margin: 0 20px 10px 0; color: var(--mist); }
   #filters [type="number"] { width: 84px; }
   #filters .buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-top: 20px; border-top: 1px solid var(--line); }
@@ -194,6 +195,8 @@
   <form method="dialog" id="filterForm">
     <h2>Filters</h2>
     <fieldset><legend>Boards</legend><div id="filterBoards"></div></fieldset>
+    <fieldset><legend>Tags</legend><div id="filterTags"></div></fieldset>
+    <fieldset><legend>Advertisers</legend><div id="filterAdvertisers"></div></fieldset>
     <fieldset>
       <legend>Copies of the ad</legend>
       <label>from <input type="number" min="1" name="minCopies"></label>
@@ -242,7 +245,9 @@
   // Everything after "#" in the address is the state of the page:
   // the list (boards or trash, search, sort, filters) and the open creative (file, kind, ad, tg).
   const RANGE_KEYS = ['minCopies', 'maxCopies', 'minDays', 'maxDays']; // the filters by numbers
-  const LIST_KEYS = ['board', 'trash', 'q', 'sort', ...RANGE_KEYS];
+  const LIST_KEYS = ['board', 'trash', 'q', 'sort', 'tag', 'advertiser', ...RANGE_KEYS];
+  // Some filters hold a list in one address part. A name of an advertiser can have a comma in it, so its list has line breaks between the names.
+  const getList = (link, key, divider = ',') => (link.get(key) || '').split(divider).filter(Boolean);
   const getLink = () => new URLSearchParams(location.hash.slice(1));
 
   // Gives a new address. The list parts stay as they are now when "changes" does not name them.
@@ -440,6 +445,8 @@
     // the address can name some boards, with commas; a board that is gone is left out
     shownBoards = inTrash ? [] : (link.get('board') || '').split(',').filter(name => boards.includes(name));
     const ranges = RANGE_KEYS.map(key => link.get(key) ? Number(link.get(key)) : null);
+    const tags = getList(link, 'tag');
+    const advertisers = getList(link, 'advertiser', '\n');
     const search = link.get('q') || '';
     const sort = link.get('sort') || '';
     if (searchInput.value !== search) searchInput.value = search;
@@ -450,13 +457,15 @@
     if (shownView !== viewKey) selected.clear();
     shownView = viewKey;
 
-    const gridKey = [viewKey, search, sort, ranges, itemsVersion].join('|');
+    const gridKey = [viewKey, search, sort, ranges, tags, advertisers, itemsVersion].join('|');
     if (gridKey !== shownGrid) {
       shownGrid = gridKey;
       // a filter by a number takes only the creatives where this number is known
       const isInRange = (value, min, max) => (min == null || (value != null && value >= min)) && (max == null || (value != null && value <= max));
       const isFound = item => [item.text, item.advertiser, item.board, item.note, ...(item.tags || [])].join(' ').toLowerCase().includes(search.toLowerCase())
-        && isInRange(getCopyCount(item), ranges[0], ranges[1]) && isInRange(getDays(item), ranges[2], ranges[3]);
+        && isInRange(getCopyCount(item), ranges[0], ranges[1]) && isInRange(getDays(item), ranges[2], ranges[3])
+        && (!tags.length || tags.some(tag => item.tags?.includes(tag))) // any of the chosen tags
+        && (!advertisers.length || advertisers.includes(item.advertiser));
       const found = live.filter(isFound);
 
       boardsNav.replaceChildren(...[null, ...boards].map(name => {
@@ -466,7 +475,7 @@
       }));
       if (trash.length || byHand.length || inTrash) boardsNav.append(makeBoardLink('Trash', trash.length, makeHash({ board: null, trash: '1' }), inTrash));
       byId('title').textContent = inTrash ? 'Trash' : shownBoards.length === 1 ? '#' + shownBoards[0] : shownBoards.length ? `${shownBoards.length} boards` : 'All creatives';
-      const filterCount = ranges.filter(value => value != null).length + (shownBoards.length ? 1 : 0);
+      const filterCount = ranges.filter(value => value != null).length + [shownBoards, tags, advertisers].filter(list => list.length).length;
       byId('openFilters').textContent = filterCount ? `Filters (${filterCount})` : 'Filters';
       renameButton.hidden = shownBoards.length !== 1;
       byId('empty').hidden = !inTrash || !trash.length;
@@ -507,12 +516,12 @@
     byId('text').textContent = item?.text || '';
     byId('noteText').textContent = item?.note || '';
 
-    // the advertiser name searches this page, the link under it opens all its ads in the Ad Library
+    // the advertiser name shows all its creatives on this page, the link under it opens all its ads in the Ad Library
     const advertiser = byId('advertiser');
     advertiser.replaceChildren();
     if (item?.advertiser) {
       const name = document.createElement('a');
-      name.href = makeHash({ board: null, trash: null, q: item.advertiser });
+      name.href = makeHash({ board: null, trash: null, advertiser: item.advertiser });
       name.textContent = item.advertiser;
       advertiser.append(name);
       if (isWebLink(item.advertiserUrl)) advertiser.append(makeLink(item.advertiserUrl, 'All ads of this advertiser'));
@@ -524,10 +533,10 @@
     byId('checked').textContent = !item?.checked ? '' : item.missing ? `Not in the Ad Library on ${item.checked}.`
       : item.stopped ? `Stopped on ${item.stopped}. Checked on ${item.checked}.` : `Still running on ${item.checked}.`;
 
-    // a click on a tag searches this page
+    // a click on a tag shows all creatives with this tag
     byId('tagList').replaceChildren(...(item?.tags || []).map(tag => {
       const a = document.createElement('a');
-      a.href = makeHash({ board: null, trash: null, q: tag });
+      a.href = makeHash({ board: null, trash: null, tag });
       a.textContent = '#' + tag;
       return a;
     }));
@@ -659,33 +668,47 @@
     if (board && await edit([getLink().get('file')], { board, tags: byId('tags').value.split(','), note: byId('note').value })) show();
   };
 
-  // The filters window: boards, copies of the ad, days in the Ad Library.
+  // The filters window: boards, tags, advertisers, copies of the ad, days in the Ad Library.
   // "Show" puts the choice into the address, like the board links and the search do.
   const filtersWindow = byId('filters');
   const filterForm = byId('filterForm');
-  byId('openFilters').onclick = () => {
-    byId('filterBoards').replaceChildren(...getBoards().map(name => {
+  // a list of ticks for one filter; with no values its block is not shown
+  function fillTicks(box, key, values, chosen, sign = '') {
+    box.parentElement.hidden = !values.length;
+    box.replaceChildren(...values.map(value => {
       const label = document.createElement('label');
       const tick = document.createElement('input');
       tick.type = 'checkbox';
-      tick.name = 'board';
-      tick.value = name;
-      tick.checked = shownBoards.includes(name);
-      label.append(tick, '#' + name);
+      tick.name = key;
+      tick.value = value;
+      tick.checked = chosen.includes(value);
+      label.append(tick, sign + value);
       return label;
     }));
-    for (const key of RANGE_KEYS) filterForm.elements[key].value = getLink().get(key) || '';
+  }
+  byId('openFilters').onclick = () => {
+    const link = getLink();
+    const live = items.filter(item => !item.deleted);
+    fillTicks(byId('filterBoards'), 'board', getBoards(), shownBoards, '#');
+    fillTicks(byId('filterTags'), 'tag', [...new Set(live.flatMap(item => item.tags || []))].sort(), getList(link, 'tag'), '#');
+    fillTicks(byId('filterAdvertisers'), 'advertiser', [...new Set(live.map(item => item.advertiser).filter(Boolean))].sort(), getList(link, 'advertiser', '\n'));
+    for (const key of RANGE_KEYS) filterForm.elements[key].value = link.get(key) || '';
     filtersWindow.showModal();
   };
   filterForm.onsubmit = () => {
     const choice = new FormData(filterForm);
-    const changes = { board: choice.getAll('board').join(','), ...Object.fromEntries(RANGE_KEYS.map(key => [key, choice.get(key)])) };
+    const changes = {
+      board: choice.getAll('board').join(','),
+      tag: choice.getAll('tag').join(','),
+      advertiser: choice.getAll('advertiser').join('\n'),
+      ...Object.fromEntries(RANGE_KEYS.map(key => [key, choice.get(key)])),
+    };
     if (changes.board) changes.trash = null; // boards are for live creatives: leave the trash
     location.hash = makeHash(changes);
   };
   byId('resetFilters').onclick = () => {
     filtersWindow.close();
-    location.hash = makeHash({ board: null, ...Object.fromEntries(RANGE_KEYS.map(key => [key, null])) });
+    location.hash = makeHash({ board: null, tag: null, advertiser: null, ...Object.fromEntries(RANGE_KEYS.map(key => [key, null])) });
   };
   byId('closeFilters').onclick = () => filtersWindow.close();
 
