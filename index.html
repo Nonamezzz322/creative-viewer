@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Creative Saver</title>
+<style>
+  body { box-sizing: border-box; min-height: 100vh; margin: 0; padding: 24px 16px; display: flex; flex-direction: column; align-items: center; gap: 16px; font: 16px system-ui; background: #111; color: #eee; }
+  main { flex: 1; display: grid; place-items: center; max-width: 480px; text-align: center; }
+  main img, main video { max-width: 100%; max-height: 80vh; border-radius: 8px; }
+  nav { display: flex; gap: 24px; }
+  a { color: #8ab4f8; }
+</style>
+</head>
+<body>
+<!-- This page has no keys. The Creative Saver extension finds this block and puts the video or image into it. -->
+<main id="creative-saver-view">To watch this creative, install the Creative Saver extension from your team and open this link again.</main>
+<nav id="links" aria-label="Links"></nav>
+<script>
+  // Everything after "#" in the link: the file ID in Telegram, the ad page and the Telegram post.
+  const link = new URLSearchParams(location.hash.slice(1));
+  if (!link.get('file')) document.getElementById('creative-saver-view').textContent = 'This link has no creative.';
+  for (const [name, text] of [['ad', 'Open the ad'], ['tg', 'Open in Telegram']]) {
+    const url = link.get(name);
+    if (!/^https:\/\//.test(url)) continue; // anyone can write a link: take web links only
+    const a = document.createElement('a');
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.textContent = text;
+    document.getElementById('links').append(a);
+  }
+  // a new link in the same tab: start again, so the extension loads the new file
+  addEventListener('hashchange', () => location.reload());
+</script>
+</body>
+</html>
