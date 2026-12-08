@@ -5,53 +5,173 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Creative Saver</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Sans+Condensed:wght@300;500;700&display=swap">
 <style>
-  body { margin: 0; font: 15px system-ui; background: #111; color: #eee; }
-  a { color: #8ab4f8; }
-  #boards { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; background: #111; border-bottom: 1px solid #333; }
-  #boards:empty { display: none; }
-  #boards a { padding: 6px 12px; border: 1px solid #444; border-radius: 16px; color: #eee; text-decoration: none; }
-  #boards a[aria-current] { background: #8ab4f8; border-color: #8ab4f8; color: #111; }
-  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; padding: 16px; }
-  .tile { position: relative; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 8px; background: #222; }
+  /* The look follows one brand language: pure black, one violet with a glow,
+     a condensed face with heavy upper-case headlines and light body text. */
+  :root {
+    --black: #000;
+    --coal: #0d0d0d;
+    --violet: #9449ff;
+    --violet-light: #b78aff;
+    --white: #fff;
+    --mist: rgba(255, 255, 255, .6);
+    --dim: rgba(255, 255, 255, .3);
+    --line: rgba(255, 255, 255, .12);
+    --side: clamp(20px, 5.5vw, 80px);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--black); color: var(--white); font: 300 18px/1.5 "Fira Sans Condensed", "Arial Narrow", sans-serif; }
+  /* the violet light in the corner of the page */
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(60vw 55vh at 88% -12%, rgba(148, 73, 255, .3), transparent 70%); }
+  [hidden] { display: none !important; }
+  a { color: var(--violet-light); }
+  :focus-visible { outline: 2px solid var(--violet-light); outline-offset: 3px; }
+
+  button { font: 500 16px/1 "Fira Sans Condensed", "Arial Narrow", sans-serif; padding: 10px 18px; border: 1px solid var(--dim); border-radius: 12px; background: none; color: var(--white); cursor: pointer; }
+  button:hover { border-color: var(--white); }
+  #action, #share { border-color: var(--violet); background: var(--violet); }
+  #action:hover, #share:hover { border-color: var(--violet-light); background: var(--violet-light); color: var(--black); }
+
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; padding: 28px var(--side); }
+  .name { font: 500 22px/1 "Fira Sans Condensed", sans-serif; color: var(--white); text-decoration: none; }
+  #tools { display: flex; flex-wrap: wrap; gap: 16px 24px; }
+  #tools input, #tools select { font: 300 18px/1.2 "Fira Sans Condensed", "Arial Narrow", sans-serif; padding: 6px 2px; border: 0; border-bottom: 1px solid var(--dim); border-radius: 0; background: none; color: var(--white); }
+  #tools input { width: 220px; }
+  #tools input::placeholder { color: var(--dim); }
+  #tools input:focus, #tools select:focus { border-color: var(--violet); outline: 0; }
+  #tools option { background: var(--coal); }
+
+  #view { padding: 24px var(--side) 8px; }
+  h1 { max-width: 16ch; margin: 0 0 32px; font: 700 clamp(48px, 8.5vw, 104px)/.96 "Fira Sans Condensed", "Arial Narrow", sans-serif; text-transform: uppercase; overflow-wrap: anywhere; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 32px; min-height: 42px; }
+  #boards { display: flex; flex-wrap: wrap; gap: 8px 32px; flex: 1; }
+  #boards a { padding-bottom: 6px; border-bottom: 2px solid transparent; font: 500 20px/1.2 "Fira Sans Condensed", sans-serif; color: var(--dim); text-decoration: none; }
+  #boards a:hover { color: var(--white); }
+  #boards a[aria-current] { border-color: var(--violet); color: var(--white); }
+  #boards span { font-weight: 300; font-size: 16px; }
+
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(140px, 42vw, 200px), 1fr)); gap: 16px; padding: 24px var(--side) 80px; color: var(--mist); }
+  /* a message in place of the tiles reads as a short paragraph */
+  #grid:not(:has(.tile)) { display: block; max-width: 56ch; font-size: 20px; }
+  .tile { position: relative; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 16px; background: var(--coal); color: var(--white); }
+  .tile:hover, .tile:focus-within { box-shadow: 0 0 0 2px var(--violet), 0 0 44px rgba(148, 73, 255, .45); }
+  .tile a { display: block; height: 100%; }
   .tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .tile img:not([src]) { visibility: hidden; }
-  .tile a { display: block; height: 100%; }
-  .tile button { position: absolute; top: 8px; right: 8px; font: inherit; font-size: 13px; padding: 2px 8px; border: 0; border-radius: 12px; background: #000a; color: #fff; cursor: pointer; }
-  .tile[data-kind="video"]::after { content: "▶"; position: absolute; inset: auto auto 8px 8px; padding: 2px 8px; border-radius: 12px; background: #000a; color: #fff; pointer-events: none; }
-  dialog { box-sizing: border-box; width: min(520px, 100vw); max-height: 100vh; padding: 16px; border: 0; border-radius: 12px; background: #1c1c1c; color: #eee; }
-  dialog::backdrop { background: #000c; }
-  dialog form { display: flex; justify-content: flex-end; gap: 8px; }
-  dialog button { font: inherit; padding: 4px 12px; border: 1px solid #444; border-radius: 6px; background: none; color: inherit; cursor: pointer; }
-  #media { display: grid; place-items: center; min-height: 120px; margin: 12px 0; }
-  #media img, #media video { max-width: 100%; max-height: 60vh; border-radius: 8px; }
-  #text { max-height: 8em; overflow: auto; white-space: pre-line; color: #bbb; }
-  #copies:empty { display: none; }
-  #links { display: flex; gap: 24px; }
+  /* a dark foot under the numbers, so they read on any picture */
+  .tile a::after { content: ""; position: absolute; inset: 55% 0 0; background: linear-gradient(transparent, rgba(0, 0, 0, .85)); pointer-events: none; }
+  .tile button { position: absolute; top: 10px; right: 10px; padding: 6px 12px; border-color: rgba(255, 255, 255, .25); border-radius: 999px; background: rgba(0, 0, 0, .6); font-size: 14px; }
+  .tile button:hover { border-color: var(--violet); background: var(--violet); }
+  .tile input { position: absolute; top: 10px; left: 10px; width: 24px; height: 24px; margin: 0; appearance: none; border: 2px solid rgba(255, 255, 255, .7); border-radius: 7px; background: rgba(0, 0, 0, .5); cursor: pointer; }
+  .tile input:checked { border-color: var(--violet); background: var(--violet) url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>') center / 16px no-repeat; }
+  .tile[data-kind="video"]::after { content: "▶"; position: absolute; right: 12px; bottom: 10px; font-size: 13px; color: var(--mist); pointer-events: none; }
+
+  /* the signs of a strong ad: a heavy number with a light word */
+  .signs { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; font-size: 15px; line-height: 1.1; color: var(--mist); }
+  .signs b { margin-right: 4px; font-weight: 700; font-size: 26px; color: var(--white); }
+  .tile .signs { position: absolute; left: 12px; bottom: 10px; pointer-events: none; }
+
+  dialog { width: min(980px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 24px; overflow: auto; border: 1px solid rgba(148, 73, 255, .45); border-radius: 24px; background: var(--coal); color: var(--white); }
+  dialog[open] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: 24px 32px; align-items: start; }
+  dialog::backdrop { background: rgba(0, 0, 0, .82); }
+  dialog p { margin: 0 0 20px; }
+  dialog p:empty { display: none; }
+  dialog form { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-bottom: 28px; }
+  #media { display: grid; place-items: center; min-height: 240px; color: var(--mist); }
+  /* the one loud thing on the page: the open creative stands in violet light */
+  #media img, #media video { max-width: 100%; max-height: calc(100vh - 100px); border-radius: 16px; box-shadow: 0 0 90px rgba(148, 73, 255, .5); }
+  #advertiser a:first-child { display: block; margin-bottom: 6px; font: 700 32px/1 "Fira Sans Condensed", "Arial Narrow", sans-serif; text-transform: uppercase; color: var(--white); text-decoration: none; overflow-wrap: anywhere; }
+  #advertiser a:first-child:hover { color: var(--violet-light); }
+  #copies a { display: inline-block; min-width: 32px; margin-top: 6px; padding: 2px 8px; border: 1px solid var(--dim); border-radius: 8px; font-weight: 500; text-align: center; text-decoration: none; color: var(--white); }
+  #copies a:hover { border-color: var(--violet); background: var(--violet); }
+  #text { max-height: 11em; overflow: auto; white-space: pre-line; color: var(--mist); }
+  #links { display: flex; flex-wrap: wrap; gap: 8px 24px; padding-top: 16px; border-top: 1px solid var(--line); }
+  #links a { font-weight: 500; }
+
+  @media (max-width: 760px) {
+    dialog[open] { grid-template-columns: minmax(0, 1fr); }
+    #media img, #media video { max-height: 60vh; }
+    #tools input { width: 100%; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .tile, button, #boards a { transition: box-shadow .15s, background-color .15s, border-color .15s, color .15s; }
+    dialog[open] { animation: open .18s ease-out; }
+    @keyframes open { from { opacity: 0; transform: translateY(12px) scale(.98); } }
+  }
 </style>
 </head>
 <body>
 <!-- This page has no keys. The Creative Saver extension works on this page and loads the creatives from the team storage. -->
-<nav id="boards" aria-label="Boards"></nav>
-<main id="grid">To see the creatives, install the Creative Saver extension from your team and open this page again.</main>
+<header>
+  <a class="name" href="#">Creative Saver</a>
+  <div id="tools" hidden>
+    <input id="search" type="search" placeholder="Search" aria-label="Search">
+    <select id="sort" aria-label="Sort">
+      <option value="">Newest first</option>
+      <option value="copies">Most copies</option>
+      <option value="days">Longest running</option>
+    </select>
+  </div>
+</header>
+<section id="view">
+  <h1 id="title">This library opens with the extension</h1>
+  <div class="row">
+    <nav id="boards" aria-label="Boards"></nav>
+    <button id="action" hidden></button>
+  </div>
+</section>
+<main id="grid">Ask your team for the Creative Saver extension, add it in chrome://extensions and open this page again.</main>
 <dialog id="player" aria-label="Creative">
-  <form method="dialog"><button type="button" id="share">Share</button><button>Close</button></form>
   <div id="media"></div>
-  <p id="text"></p>
-  <p id="copies"></p>
-  <nav id="links" aria-label="Links"></nav>
+  <div>
+    <form method="dialog"><button type="button" id="remove"></button><button type="button" id="share">Share</button><button>Close</button></form>
+    <p id="advertiser"></p>
+    <p id="facts" class="signs"></p>
+    <p id="copies"></p>
+    <p id="text"></p>
+    <nav id="links" aria-label="Links"></nav>
+  </div>
 </dialog>
 <script>
-  const boardsNav = document.getElementById('boards');
-  const grid = document.getElementById('grid');
-  const player = document.getElementById('player');
-  const mediaBox = document.getElementById('media');
+  const DAY = 24 * 60 * 60 * 1000;
+  const byId = id => document.getElementById(id);
+  const boardsNav = byId('boards');
+  const grid = byId('grid');
+  const player = byId('player');
+  const mediaBox = byId('media');
+  const searchInput = byId('search');
+  const sortSelect = byId('sort');
+  const shareButton = byId('share');
+  const removeButton = byId('remove');
   let items = null; // the list of shared creatives: null until the extension answers
+  let itemsVersion = 0; // grows when the list changes
   let shownGrid = null;
   let lastAsk = 0;
+  const TRASH_TIME = 7 * DAY; // a creative stays in the trash for 7 days, then it is deleted for good
+  const selected = new Set(); // the tiles with a tick, by the file IDs of their creatives
+  let shownView = null;
+  const actionButton = byId('action');
 
-  // Everything after "#" in the address is the state of the page: the board and the open creative.
+  // Everything after "#" in the address is the state of the page:
+  // the list (board or trash, search, sort) and the open creative (file, kind, ad, tg).
+  const LIST_KEYS = ['board', 'trash', 'q', 'sort'];
   const getLink = () => new URLSearchParams(location.hash.slice(1));
+
+  // Gives a new address. The list parts stay as they are now when "changes" does not name them.
+  // The creative is open only when "changes" gives it.
+  function makeHash(changes = {}) {
+    const now = getLink();
+    const next = new URLSearchParams();
+    for (const key of LIST_KEYS) {
+      const value = key in changes ? changes[key] : now.get(key);
+      if (value) next.set(key, value);
+    }
+    for (const [key, value] of Object.entries(changes)) if (!LIST_KEYS.includes(key) && value) next.set(key, value);
+    return '#' + next;
+  }
 
   // Asks the extension and waits for its answer.
   function ask(request) {
@@ -104,48 +224,30 @@
     loadNextPreview();
   }, { rootMargin: '400px' });
 
-  function show() {
-    const link = getLink();
-    const board = link.get('board');
-    const gridKey = board + '|' + items.length;
-    if (gridKey !== shownGrid) {
-      shownGrid = gridKey;
-      // boards are the hashtags of the posts
-      const boards = [...new Set(items.map(item => item.board))];
-      boardsNav.replaceChildren(...[null, ...boards].map(name => {
-        const a = document.createElement('a');
-        a.href = '#' + new URLSearchParams(name ? { board: name } : {});
-        a.textContent = name ? `#${name} (${items.filter(item => item.board === name).length})` : `All (${items.length})`;
-        if (name === board) a.ariaCurrent = 'true';
-        return a;
-      }));
+  const isWebLink = url => /^https:\/\//.test(url); // anyone can write a link: take web links only
+  const getDays = item => item.started ? Math.floor((Date.now() - Date.parse(item.started)) / DAY) : null;
+  const getCopyCount = item => item.copies?.length || 1;
+  const getKey = item => item.files.join(',');
+  const isInTrash = () => getLink().get('trash') === '1';
 
-      nearScreen.disconnect();
-      waiting.length = 0;
-      const boardItems = items.filter(item => !board || item.board === board).reverse();
-      grid.replaceChildren(...boardItems.map(item => {
-        const tile = document.createElement('div');
-        tile.className = 'tile';
-        tile.dataset.kind = item.kind;
-        const link = document.createElement('a');
-        link.ariaLabel = `${item.kind} #${item.board}`;
-        link.href = '#' + new URLSearchParams({ ...(board ? { board } : {}), file: item.files.join(','), kind: item.kind, ad: item.ad, tg: item.tg });
-        if (item.preview) {
-          const img = document.createElement('img');
-          img.alt = '';
-          img.dataset.file = item.preview;
-          nearScreen.observe(img);
-          link.append(img);
-        }
-        const share = document.createElement('button');
-        share.textContent = 'Share';
-        share.onclick = () => copyLink(share, link.href);
-        tile.append(link, share);
-        return tile;
-      }));
-      if (!boardItems.length) grid.textContent = 'No shared creatives here yet. Press Share on a creative in the extension.';
+  // The button for the tiles with a tick: to the trash, or back from it.
+  function showAction() {
+    actionButton.hidden = !selected.size;
+    actionButton.textContent = `${isInTrash() ? 'Restore' : 'Move to trash'} (${selected.size})`;
+  }
+
+  // Moves creatives to the trash or back. Nothing is deleted at once: a creative can be restored for 7 days.
+  async function setTrash(keys, toTrash) {
+    try {
+      await ask({ trash: keys, toTrash });
+      const time = Date.now();
+      items = items.map(item => keys.includes(getKey(item)) ? { ...item, deleted: toTrash ? time : undefined } : item);
+      itemsVersion++;
+      selected.clear();
+      return true;
+    } catch (error) {
+      alert('Error: ' + error.message);
     }
-    link.get('file') ? play(link) : player.close();
   }
 
   function makeLink(url, text) {
@@ -157,29 +259,148 @@
     return a;
   }
 
+  function makeBoardLink(name, count, hash, isCurrent) {
+    const a = document.createElement('a');
+    const number = document.createElement('span');
+    number.textContent = `(${count})`;
+    a.href = hash;
+    a.append(name + ' ', number);
+    if (isCurrent) a.ariaCurrent = 'true';
+    return a;
+  }
+
+  // A sign of a strong ad: a heavy number with a light word, like "3 copies".
+  function makeSign(number, word) {
+    const sign = document.createElement('span');
+    const figure = document.createElement('b');
+    figure.textContent = number;
+    sign.append(figure, word);
+    return sign;
+  }
+  // In the trash: the days that are left. On a board: the copies and the days in the Ad Library.
+  function makeSigns(item) {
+    if (item.deleted) return [makeSign(Math.max(0, Math.ceil((item.deleted + TRASH_TIME - Date.now()) / DAY)), 'days left')];
+    return [getCopyCount(item) > 1 && makeSign(getCopyCount(item), 'copies'), getDays(item) != null && makeSign(getDays(item), 'days')].filter(Boolean);
+  }
+
+  function copyLink(button, url) {
+    navigator.clipboard.writeText(url).then(
+      () => button.textContent = 'Link copied ✓',
+      error => button.textContent = 'Error: ' + error.message,
+    );
+  }
+
+  function show() {
+    const link = getLink();
+    const inTrash = isInTrash();
+    const live = items.filter(item => !item.deleted);
+    const trash = items.filter(item => item.deleted);
+    const boards = [...new Set(live.map(item => item.board))]; // boards are the hashtags of the posts
+    const board = !inTrash && boards.includes(link.get('board')) ? link.get('board') : null; // a board that is gone shows all boards
+    const search = link.get('q') || '';
+    const sort = link.get('sort') || '';
+    if (searchInput.value !== search) searchInput.value = search;
+    sortSelect.value = sort;
+
+    // ticks are for one view: another board or the trash starts with no ticks
+    if (shownView !== board + '|' + inTrash) selected.clear();
+    shownView = board + '|' + inTrash;
+    showAction();
+
+    const gridKey = [board, inTrash, search, sort, itemsVersion].join('|');
+    if (gridKey !== shownGrid) {
+      shownGrid = gridKey;
+      const isFound = item => [item.text, item.advertiser, item.board].join(' ').toLowerCase().includes(search.toLowerCase());
+      const found = live.filter(isFound);
+
+      boardsNav.replaceChildren(...[null, ...boards].map(name => {
+        const count = found.filter(item => !name || item.board === name).length;
+        return makeBoardLink(name ? '#' + name : 'All', count, makeHash({ board: name, trash: null }), name === board && !inTrash);
+      }));
+      if (trash.length || inTrash) boardsNav.append(makeBoardLink('Trash', trash.length, makeHash({ board: null, trash: '1' }), inTrash));
+      byId('title').textContent = inTrash ? 'Trash' : board ? '#' + board : 'All creatives';
+
+      const shown = (inTrash ? trash.filter(isFound) : found.filter(item => !board || item.board === board)).reverse(); // the newest first
+      if (sort === 'copies') shown.sort((a, b) => getCopyCount(b) - getCopyCount(a));
+      if (sort === 'days') shown.sort((a, b) => (getDays(b) ?? -1) - (getDays(a) ?? -1));
+
+      nearScreen.disconnect();
+      waiting.length = 0;
+      grid.replaceChildren(...shown.map(item => {
+        const tile = document.createElement('div');
+        tile.className = 'tile';
+        tile.dataset.kind = item.kind;
+        const open = document.createElement('a');
+        open.ariaLabel = `${item.kind} #${item.board}`;
+        open.href = makeHash({ file: item.files.join(','), kind: item.kind, ad: item.ad, tg: item.tg });
+        if (item.preview) {
+          const img = document.createElement('img');
+          img.alt = '';
+          img.dataset.file = item.preview;
+          nearScreen.observe(img);
+          open.append(img);
+        }
+        const share = document.createElement('button');
+        share.textContent = 'Share';
+        share.onclick = () => copyLink(share, open.href);
+        // a tick picks the tile for the button "Move to trash" or "Restore"
+        const tick = document.createElement('input');
+        tick.type = 'checkbox';
+        tick.ariaLabel = 'Select';
+        tick.checked = selected.has(getKey(item));
+        tick.onchange = () => {
+          tick.checked ? selected.add(getKey(item)) : selected.delete(getKey(item));
+          showAction();
+        };
+        tile.append(open, share, tick);
+        const signs = document.createElement('p');
+        signs.className = 'signs';
+        signs.append(...makeSigns(item));
+        tile.append(signs);
+        return tile;
+      }));
+      if (!shown.length) grid.textContent = inTrash ? 'The trash is empty.' : items.length ? 'Nothing found. Try other words or another board.' : 'No shared creatives here yet. Press Share on an ad in the Ad Library, and it shows up here.';
+    }
+    link.get('file') ? play(link) : player.close();
+  }
+
   async function play(link) {
     const hash = location.hash;
     const isImage = link.get('kind') === 'image';
-    const item = items.find(item => item.files.join(',') === link.get('file'));
+    const item = items.find(item => getKey(item) === link.get('file'));
     mediaBox.textContent = 'Loading…';
     shareButton.textContent = 'Share';
-    document.getElementById('text').textContent = item?.text || '';
+    removeButton.hidden = !item; // only a creative from the list can go to the trash
+    removeButton.textContent = item?.deleted ? 'Restore' : 'Move to trash';
+    byId('text').textContent = item?.text || '';
+
+    // the advertiser name searches this page, the link next to it opens all its ads in the Ad Library
+    const advertiser = byId('advertiser');
+    advertiser.replaceChildren();
+    if (item?.advertiser) {
+      const name = document.createElement('a');
+      name.href = makeHash({ board: null, q: item.advertiser });
+      name.textContent = item.advertiser;
+      advertiser.append(name);
+      if (isWebLink(item.advertiserUrl)) advertiser.append(makeLink(item.advertiserUrl, 'All ads of this advertiser'));
+    }
+    byId('facts').replaceChildren(...(!item ? [] : item.deleted ? makeSigns(item) : getDays(item) == null ? [] : [makeSign(getDays(item), 'days'), `since ${item.started}`]));
 
     // "Copies: 3" and under it the links to every ad that uses the same creative
     const copyIds = (item?.copies || []).filter(id => /^\d+$/.test(id));
-    const copies = document.getElementById('copies');
+    const copies = byId('copies');
     copies.replaceChildren();
     if (copyIds.length) {
       copies.append(`Copies: ${copyIds.length}`, document.createElement('br'));
       copyIds.forEach((id, index) => copies.append(makeLink('https://www.facebook.com/ads/library/?id=' + id, index + 1), ' '));
     }
 
-    const links = document.getElementById('links');
+    const links = byId('links');
     links.replaceChildren();
-    for (const [name, text] of [['ad', 'Open the ad'], ['tg', 'Open in Telegram']]) {
-      const url = link.get(name);
-      if (/^https:\/\//.test(url)) links.append(makeLink(url, text)); // anyone can write a link: take web links only
+    for (const [url, text] of [[link.get('ad'), 'Open the ad'], [item?.landing, 'Landing page'], [link.get('tg'), 'Open in Telegram']]) {
+      if (isWebLink(url)) links.append(makeLink(url, text));
     }
+
     if (!player.open) player.showModal();
     try {
       const url = await getFileUrl(link.get('file').split(','), isImage ? 'image/jpeg' : 'video/mp4');
@@ -193,33 +414,40 @@
     }
   }
 
-  function copyLink(button, url) {
-    navigator.clipboard.writeText(url).then(
-      () => button.textContent = 'Link copied ✓',
-      error => button.textContent = 'Error: ' + error.message,
-    );
-  }
-
   // The address of the page already holds the open creative, so the link to share is the address.
-  const shareButton = document.getElementById('share');
   shareButton.onclick = () => copyLink(shareButton, location.href);
+
+  removeButton.onclick = async () => {
+    const item = items.find(item => getKey(item) === getLink().get('file'));
+    if (await setTrash([getKey(item)], !item.deleted)) player.close();
+  };
+  actionButton.onclick = async () => {
+    if (await setTrash([...selected], !isInTrash())) show();
+  };
 
   player.addEventListener('close', () => {
     mediaBox.replaceChildren(); // this stops the video
-    const link = getLink();
-    if (link.has('file')) location.hash = new URLSearchParams(link.has('board') ? { board: link.get('board') } : {});
+    if (getLink().has('file')) location.hash = makeHash();
   });
+
+  searchInput.oninput = () => {
+    history.replaceState(null, '', makeHash({ q: searchInput.value }));
+    show();
+  };
+  sortSelect.onchange = () => location.hash = makeHash({ sort: sortSelect.value });
 
   // The extension says "ready" when it is on this page: without it the page cannot load anything.
   addEventListener('message', async event => {
     if (event.source !== window || !event.data?.creativeSaverReady) return;
+    byId('tools').hidden = false;
+    byId('title').textContent = 'Creatives';
     grid.textContent = 'Loading…';
     let problem = '';
     items = await ask({}).then(answer => answer.items, error => {
       problem = error.message;
       return [];
     });
-    shownGrid = null;
+    itemsVersion++;
     show();
     if (problem) grid.textContent = 'Error: ' + problem;
   });
