@@ -26,6 +26,7 @@
   #media { display: grid; place-items: center; min-height: 120px; margin: 12px 0; }
   #media img, #media video { max-width: 100%; max-height: 60vh; border-radius: 8px; }
   #text { max-height: 8em; overflow: auto; white-space: pre-line; color: #bbb; }
+  #copies:empty { display: none; }
   #links { display: flex; gap: 24px; }
 </style>
 </head>
@@ -37,6 +38,7 @@
   <form method="dialog"><button type="button" id="share">Share</button><button>Close</button></form>
   <div id="media"></div>
   <p id="text"></p>
+  <p id="copies"></p>
   <nav id="links" aria-label="Links"></nav>
 </dialog>
 <script>
@@ -146,23 +148,37 @@
     link.get('file') ? play(link) : player.close();
   }
 
+  function makeLink(url, text) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.textContent = text;
+    return a;
+  }
+
   async function play(link) {
     const hash = location.hash;
     const isImage = link.get('kind') === 'image';
+    const item = items.find(item => item.files.join(',') === link.get('file'));
     mediaBox.textContent = 'Loading…';
     shareButton.textContent = 'Share';
-    document.getElementById('text').textContent = items.find(item => item.files.join(',') === link.get('file'))?.text || '';
+    document.getElementById('text').textContent = item?.text || '';
+
+    // "Copies: 3" and under it the links to every ad that uses the same creative
+    const copyIds = (item?.copies || []).filter(id => /^\d+$/.test(id));
+    const copies = document.getElementById('copies');
+    copies.replaceChildren();
+    if (copyIds.length) {
+      copies.append(`Copies: ${copyIds.length}`, document.createElement('br'));
+      copyIds.forEach((id, index) => copies.append(makeLink('https://www.facebook.com/ads/library/?id=' + id, index + 1), ' '));
+    }
+
     const links = document.getElementById('links');
     links.replaceChildren();
     for (const [name, text] of [['ad', 'Open the ad'], ['tg', 'Open in Telegram']]) {
       const url = link.get(name);
-      if (!/^https:\/\//.test(url)) continue; // anyone can write a link: take web links only
-      const a = document.createElement('a');
-      a.href = url;
-      a.target = '_blank';
-      a.rel = 'noopener';
-      a.textContent = text;
-      links.append(a);
+      if (/^https:\/\//.test(url)) links.append(makeLink(url, text)); // anyone can write a link: take web links only
     }
     if (!player.open) player.showModal();
     try {
